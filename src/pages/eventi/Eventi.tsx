@@ -42,19 +42,19 @@ export default function Eventi() {
       <Intestazione
         titolo="Eventi"
         azione={
-          <Link to="/eventi/nuovo" className="inline-flex min-h-11 items-center rounded-lg bg-brand-600 px-3.5 text-sm font-medium text-white transition-colors hover:bg-brand-700 md:min-h-9">
+          <Link to="/eventi/nuovo" className="inline-flex min-h-11 items-center premibile rounded-full bg-brand-600 px-4 text-[15px] font-medium text-white hover:bg-brand-700 md:min-h-10">
             + Nuovo
           </Link>
         }
       />
-      <div className="mb-4 grid grid-cols-2 rounded-xl bg-slate-200/70 p-1 text-sm font-medium" role="tablist">
+      <div className="mb-4 grid grid-cols-2 rounded-[10px] bg-slate-200/80 p-0.5 text-[13px] font-semibold" role="tablist">
         {(['prossimi', 'passati'] as const).map((v) => (
           <button
             key={v}
             role="tab"
             aria-selected={vista === v}
             onClick={() => setVista(v)}
-            className={`min-h-10 rounded-lg capitalize ${vista === v ? 'bg-white shadow-sm' : 'text-slate-600'}`}
+            className={`min-h-9 rounded-[8px] capitalize transition-colors ${vista === v ? 'bg-white shadow-md' : 'text-slate-700'}`}
           >
             {v}
           </button>

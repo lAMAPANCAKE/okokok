@@ -40,7 +40,7 @@ export default function Preventivi() {
       <SchedeCommerciale />
       <Intestazione
         titolo="Preventivi"
-        azione={<Link to="/preventivi/nuovo" className="inline-flex min-h-11 items-center rounded-lg bg-brand-600 px-3.5 text-sm font-medium text-white transition-colors hover:bg-brand-700 md:min-h-9">+ Nuovo</Link>}
+        azione={<Link to="/preventivi/nuovo" className="inline-flex min-h-11 items-center premibile rounded-full bg-brand-600 px-4 text-[15px] font-medium text-white hover:bg-brand-700 md:min-h-10">+ Nuovo</Link>}
       />
       {errore && <Avviso>{errore}</Avviso>}
       {caricamento || !dati ? (
@@ -60,7 +60,7 @@ export default function Preventivi() {
                   role="tab"
                   aria-selected={filtro === s}
                   onClick={() => setFiltro(s)}
-                  className={`min-h-9 rounded-lg px-3 text-sm font-medium whitespace-nowrap ring-1 ${filtro === s ? 'bg-slate-100 text-slate-900 ring-slate-300' : 'bg-white text-slate-700 ring-slate-300'}`}
+                  className={`min-h-9 rounded-full px-3.5 text-sm font-medium whitespace-nowrap ring-1 ${filtro === s ? 'bg-slate-900 text-white ring-slate-900' : 'bg-white text-slate-700 ring-slate-300'}`}
                 >
                   {s === 'tutti' ? 'Tutti' : ETICHETTA_PREVENTIVO[s]} ({s === 'tutti' ? dati.preventivi.length : dati.preventivi.filter((p) => p.stato === s).length})
                 </button>

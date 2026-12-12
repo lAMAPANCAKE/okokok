@@ -69,7 +69,7 @@ export default function AziendaDettaglio() {
               key={s}
               onClick={() => void cambiaStato(s)}
               disabled={s === a.stato_pipeline}
-              className={`min-h-8 rounded-md px-2.5 text-xs font-medium ring-1 ${s === a.stato_pipeline ? 'bg-slate-100 text-slate-900 ring-slate-300' : 'bg-white text-slate-700 ring-slate-300 hover:bg-slate-50'}`}
+              className={`min-h-8 rounded-full px-3 text-xs font-medium ring-1 ${s === a.stato_pipeline ? 'bg-slate-900 text-white ring-slate-900' : 'bg-white text-slate-700 ring-slate-300 hover:bg-slate-50'}`}
             >
               {ETICHETTA_PIPELINE[s]}
             </button>
@@ -215,7 +215,7 @@ function FollowUpAzienda({ aziendaId, followup, staff, onCambiato }: { aziendaId
           <Input placeholder="es. richiamare per conferma data" value={nota} onChange={(e) => setNota(e.target.value)} />
           <div className="flex flex-wrap items-center gap-2">
             {[3, 7, 14, 30].map((g) => (
-              <button key={g} type="button" onClick={() => setData(tra(g))} className={`min-h-8 rounded-md px-2.5 text-xs font-medium ring-1 ${data === tra(g) ? 'bg-slate-100 text-slate-900 ring-slate-300' : 'bg-white ring-slate-300'}`}>
+              <button key={g} type="button" onClick={() => setData(tra(g))} className={`min-h-8 rounded-full px-3 text-xs font-medium ring-1 ${data === tra(g) ? 'bg-slate-900 text-white ring-slate-900' : 'bg-white ring-slate-300'}`}>
                 +{g} gg
               </button>
             ))}

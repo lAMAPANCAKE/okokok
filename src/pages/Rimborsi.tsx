@@ -93,7 +93,7 @@ export default function Rimborsi() {
                   role="tab"
                   aria-selected={vista === s.id}
                   onClick={() => setVista(s.id)}
-                  className={`min-h-9 rounded-lg px-3 text-sm font-medium whitespace-nowrap ring-1 ${vista === s.id ? 'bg-slate-100 text-slate-900 ring-slate-300' : 'bg-white text-slate-700 ring-slate-300'}`}
+                  className={`min-h-9 rounded-full px-3.5 text-sm font-medium whitespace-nowrap ring-1 ${vista === s.id ? 'bg-slate-900 text-white ring-slate-900' : 'bg-white text-slate-700 ring-slate-300'}`}
                 >
                   {s.etichetta}{n ? ` (${n})` : ''}
                 </button>

@@ -25,13 +25,13 @@ export default function Dashboard() {
   const { isStaff } = usePermessi()
   return (
     <>
-      <header className="mb-6 flex flex-wrap items-baseline justify-between gap-x-4 gap-y-1">
-        <h1 className="text-[22px] font-semibold tracking-tight md:text-2xl">
-          {saluto()}, {profilo?.nome || 'benvenuto'}
-        </h1>
-        <p className="text-sm text-slate-500 first-letter:uppercase">
+      <header className="mb-6 pt-2">
+        <p className="text-[13px] font-semibold tracking-wide text-slate-500 uppercase">
           {formatData(oggiIso(), { weekday: 'long', day: 'numeric', month: 'long' })}
         </p>
+        <h1 className="mt-0.5 text-[34px] leading-[1.1] font-bold md:text-[40px]">
+          {saluto()}, {profilo?.nome || 'benvenuto'}.
+        </h1>
       </header>
       {isStaff ? <DashboardStaff /> : <DashboardCollaboratore />}
     </>
@@ -44,7 +44,7 @@ function AccessoRapido({ chiavi, badge = {} }: { chiavi: string[]; badge?: Recor
   const entrata = useEntrata<HTMLElement>()
   const aree = chiavi.map((k) => AREE.find((a) => a.chiave === k)).filter((a) => a && a.visibile({ isStaff, isAdmin }))
   return (
-    <section ref={entrata} aria-label="Accesso rapido" className="grid grid-cols-3 gap-2">
+    <section ref={entrata} aria-label="Accesso rapido" className="grid grid-cols-3 gap-3">
       {aree.map((a) => a && (
         <Tessera key={a.chiave} to={a.to} icona={a.icona} colore={a.colore} etichetta={a.etichetta}
           badge={badge[a.chiave]?.valore || undefined} allerta={badge[a.chiave]?.allerta} />
@@ -93,14 +93,14 @@ function DashboardCollaboratore() {
         badge={{ turni: { valore: daConfermare.length, allerta: true }, documenti: { valore: dati.documentiDaSistemare, allerta: true } }}
       />
       {dati.documentiDaSistemare > 0 && (
-        <Link to="/documenti" className="block rounded-xl bg-amber-50 p-4 ring-1 ring-amber-200 transition-colors hover:bg-amber-100/60">
-          <p className="text-sm font-semibold text-amber-900">Documenti da sistemare: {dati.documentiDaSistemare}</p>
-          <p className="text-sm text-amber-800">Mancanti, in scadenza, scaduti o rifiutati. Tocca per aggiornarli →</p>
+        <Link to="/documenti" className="block premibile rounded-2xl bg-orange-50 p-4">
+          <p className="text-[15px] font-semibold text-orange-900">Documenti da sistemare: {dati.documentiDaSistemare}</p>
+          <p className="text-sm text-orange-800">Mancanti, in scadenza, scaduti o rifiutati. Tocca per aggiornarli →</p>
         </Link>
       )}
       {daConfermare.length > 0 && (
         <section>
-          <h2 className="mb-2 text-sm font-semibold text-amber-800">Turni da confermare ({daConfermare.length})</h2>
+          <h2 className="mb-2.5 text-[20px] font-bold">Turni da confermare ({daConfermare.length})</h2>
           <ul className="space-y-3">
             {daConfermare.map((t) => (
               <li key={t.id}><SchedaTurno turno={t} onRisposto={() => void ricarica()} /></li>
@@ -110,7 +110,7 @@ function DashboardCollaboratore() {
       )}
 
       <section>
-        <h2 className="mb-2 text-sm font-semibold">Prossimo turno</h2>
+        <h2 className="mb-2.5 text-[20px] font-bold">Prossimo turno</h2>
         {prossimo ? <SchedaTurno turno={prossimo} /> : <Vuoto titolo="Nessun turno confermato in programma" />}
         <div className="mt-2 flex flex-wrap gap-x-4 gap-y-1 text-sm text-slate-600">
           <Link to="/turni" className="inline-flex min-h-11 items-center underline-offset-2 hover:underline">Vedi tutti i turni →</Link>
@@ -119,12 +119,12 @@ function DashboardCollaboratore() {
       </section>
 
       <section>
-        <h2 className="mb-2 text-sm font-semibold">Questo mese</h2>
+        <h2 className="mb-2.5 text-[20px] font-bold">Questo mese</h2>
         <div className="grid grid-cols-2 gap-3">
           <Statistica etichetta="Ore lavorate" valore={formatOre(dati.ore)} />
           <Statistica etichetta="Compenso lordo" valore={formatEuro(dati.compenso)} />
         </div>
-        <Link to="/compensi" className="mt-3 flex items-center justify-between rounded-xl bg-white p-4 ring-1 ring-slate-200 transition-colors hover:bg-slate-50">
+        <Link to="/compensi" className="mt-3 flex items-center justify-between premibile rounded-2xl bg-white p-4 shadow-sm hover:shadow-md">
           <span className="text-sm text-slate-600">Saldo da ricevere</span>
           <ConteggioEuro valore={dati.saldo} daZero className="text-lg font-semibold tabular-nums" />
         </Link>
@@ -181,16 +181,18 @@ function DaFare({ isAdmin }: { isAdmin: boolean }) {
   const attive = voci.filter((v) => v.attivo)
   return (
     <section ref={sale}>
-      <h2 className="mb-2 text-sm font-semibold">Da fare</h2>
+      <h2 className="mb-2.5 text-[20px] font-bold">Da fare</h2>
       {attive.length === 0 ? (
-        <p className="flex items-center gap-2 rounded-xl px-4 py-3 text-sm text-slate-600 ring-1 ring-slate-200"><span className="puntino h-1.5 w-1.5 bg-emerald-500" aria-hidden="true" />Tutto in ordine: niente da approvare, pagare o verificare.</p>
+        <p className="flex items-center gap-2.5 rounded-2xl bg-white px-4 py-3.5 text-[15px] text-slate-700 shadow-sm"><span className="inline-flex h-5 w-5 items-center justify-center rounded-full bg-[#34c759] text-[11px] text-white" aria-hidden="true">✓</span>Tutto in ordine: niente da approvare, pagare o verificare.</p>
       ) : (
-      <ul className="divide-y divide-slate-200 overflow-hidden rounded-xl bg-white ring-1 ring-slate-200">
+      <ul className="overflow-hidden rounded-2xl bg-white shadow-sm">
         {attive.map((v) => (
           <li key={v.testo}>
-            <Link to={v.to} className="flex min-h-11 items-center justify-between gap-3 px-4 py-2.5 transition-colors hover:bg-slate-50">
-              <span className="flex items-center gap-2.5 text-sm"><span className="puntino h-1.5 w-1.5 bg-amber-500" aria-hidden="true" />{v.testo}</span>
-              <span className="text-sm font-semibold tabular-nums">{v.valore}</span>
+            <Link to={v.to} className="flex min-h-12 items-center justify-between gap-3 pl-4 transition-colors hover:bg-slate-50 active:bg-slate-100">
+              <span className="flex min-h-12 flex-1 items-center justify-between gap-3 border-b border-slate-200 py-3 pr-4 [li:last-child_&]:border-b-0">
+                <span className="text-[15px]">{v.testo}</span>
+                <span className="flex items-center gap-2 text-[15px] text-slate-500 tabular-nums">{v.valore}<span aria-hidden="true" className="text-slate-300">›</span></span>
+              </span>
             </Link>
           </li>
         ))}
@@ -227,24 +229,24 @@ function Commerciale() {
   return (
     <section ref={sale}>
       <div className="mb-2 flex items-center justify-between">
-        <h2 className="text-sm font-semibold">Commerciale</h2>
-        <Link to="/crm" className="inline-flex min-h-11 items-center text-sm font-medium text-brand-700">Clienti →</Link>
+        <h2 className="text-[20px] font-bold">Commerciale</h2>
+        <Link to="/crm" className="inline-flex min-h-11 items-center text-[15px] text-brand-600 hover:underline">Clienti →</Link>
       </div>
       <div className="grid grid-cols-2 gap-3">
-        <Link to="/preventivi" className="rounded-xl bg-white p-4 ring-1 ring-slate-200 transition-colors hover:bg-slate-50">
-          <p className="text-[13px] text-slate-500">Preventivi aperti</p>
-          <p className="mt-1 text-[26px] leading-tight font-semibold tracking-tight tabular-nums"><Conteggio valore={dati.aperti} /></p>
+        <Link to="/preventivi" className="premibile rounded-2xl bg-white p-4 shadow-sm hover:shadow-md">
+          <p className="text-[13px] font-medium text-slate-500">Preventivi aperti</p>
+          <p className="mt-1 text-[28px] leading-tight font-semibold tracking-tight tabular-nums"><Conteggio valore={dati.aperti} /></p>
           <p className="text-xs text-slate-500">{formatEuro(dati.valore)} + IVA</p>
         </Link>
-        <Link to="/crm" className="rounded-xl bg-white p-4 ring-1 ring-slate-200 transition-colors hover:bg-slate-50">
-          <p className="flex items-center gap-1.5 text-[13px] text-slate-500">{dati.followupDovuti > 0 && <span className="puntino h-1.5 w-1.5 bg-amber-500" aria-hidden="true" />}Follow-up</p>
-          <p className={`mt-1 text-[26px] leading-tight font-semibold tracking-tight tabular-nums ${dati.followupDovuti > 0 ? 'text-amber-700' : ''}`}><Conteggio valore={dati.followupDovuti} /></p>
+        <Link to="/crm" className="premibile rounded-2xl bg-white p-4 shadow-sm hover:shadow-md">
+          <p className="text-[13px] font-medium text-slate-500">Follow-up</p>
+          <p className={`mt-1 text-[28px] leading-tight font-semibold tracking-tight tabular-nums ${dati.followupDovuti > 0 ? 'text-orange-600' : ''}`}><Conteggio valore={dati.followupDovuti} /></p>
           <p className="text-xs text-slate-500">da fare oggi · {dati.followupSettimana} in settimana</p>
         </Link>
       </div>
       <div className="mt-3 flex flex-wrap gap-1.5">
         {(Object.keys(ETICHETTA_PIPELINE) as StatoPipeline[]).map((s) => (
-          <span key={s} className="rounded-md bg-slate-100 px-2 py-1 text-xs text-slate-600">
+          <span key={s} className="rounded-full bg-white px-3 py-1 text-[13px] text-slate-600 shadow-sm">
             {ETICHETTA_PIPELINE[s]} <span className="font-semibold text-slate-900 tabular-nums">{dati.pipeline[s] ?? 0}</span>
           </span>
         ))}
@@ -309,8 +311,8 @@ function DashboardStaff() {
 
       <section>
         <div className="mb-2 flex items-center justify-between">
-          <h2 className="text-sm font-semibold">Prossimi 7 giorni</h2>
-          <Link to="/eventi/nuovo" className="inline-flex min-h-11 items-center text-sm font-medium text-brand-700">+ Nuovo evento</Link>
+          <h2 className="text-[20px] font-bold">Prossimi 7 giorni</h2>
+          <Link to="/eventi/nuovo" className="inline-flex min-h-11 items-center text-[15px] text-brand-600 hover:underline">+ Nuovo evento</Link>
         </div>
         {ordinati.length === 0 ? (
           <Vuoto titolo="Nessun evento nei prossimi 7 giorni" />
@@ -319,7 +321,7 @@ function DashboardStaff() {
             {ordinati.map((e) => (
               <li key={e.id}>
                 <SchedaLink to={`/eventi/${e.id}`}>
-                  <p className="font-medium">{e.nome}</p>
+                  <p className="text-[17px] font-semibold">{e.nome}</p>
                   <p className="text-sm text-slate-500">
                     {e.data === oggi ? 'Oggi' : formatData(e.data)} {intervalloOre(e.ora_inizio, e.ora_fine) && `· ${intervalloOre(e.ora_inizio, e.ora_fine)}`}
                     {e.luogo && ` · ${e.luogo}`}
@@ -335,17 +337,14 @@ function DashboardStaff() {
   )
 }
 
-/** I numeri del giorno in un'unica fascia: cifre grandi, etichette piccole, nessun riquadro colorato */
+/** I numeri del giorno come i widget di iPhone: riquadri bianchi, cifra grande, etichetta piccola */
 function RigaNumeri({ voci }: { voci: { etichetta: string; valore: ReactNode; allerta?: boolean }[] }) {
   return (
-    <dl className="grid grid-cols-2 overflow-hidden rounded-xl ring-1 ring-slate-200 md:grid-cols-4">
-      {voci.map((v, i) => (
-        <div key={v.etichetta} className={`bg-white px-4 py-3.5 ${i % 2 ? 'border-l border-slate-200' : ''} ${i > 1 ? 'border-t border-slate-200 md:border-t-0' : ''} ${i === 2 ? 'md:border-l' : ''}`}>
-          <dt className="flex items-center gap-1.5 text-[13px] text-slate-500">
-            {v.allerta && <span className="puntino h-1.5 w-1.5 bg-amber-500" aria-hidden="true" />}
-            {v.etichetta}
-          </dt>
-          <dd className={`mt-1 text-[26px] leading-tight font-semibold tracking-tight tabular-nums ${v.allerta ? 'text-amber-700' : ''}`}>{v.valore}</dd>
+    <dl className="grid grid-cols-2 gap-3 md:grid-cols-4">
+      {voci.map((v) => (
+        <div key={v.etichetta} className="rounded-[22px] bg-white px-4 py-3.5 shadow-sm">
+          <dt className="text-[13px] font-medium text-slate-500">{v.etichetta}</dt>
+          <dd className={`mt-1 text-[30px] leading-tight font-bold tracking-tight tabular-nums ${v.allerta ? 'text-orange-600' : ''}`}>{v.valore}</dd>
         </div>
       ))}
     </dl>

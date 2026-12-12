@@ -7,9 +7,9 @@ type Variante = 'primario' | 'secondario' | 'pericolo' | 'fantasma'
 
 const stiliVariante: Record<Variante, string> = {
   primario: 'bg-brand-600 text-[#fff] hover:bg-brand-700 disabled:bg-slate-200 disabled:text-slate-500',
-  secondario: 'bg-white text-slate-900 ring-1 ring-slate-200 hover:bg-slate-50 disabled:text-slate-400',
+  secondario: 'bg-slate-200/70 text-slate-900 hover:bg-slate-200 disabled:text-slate-400',
   pericolo: 'bg-red-600 text-white hover:bg-red-700 disabled:bg-red-300',
-  fantasma: 'text-slate-600 hover:bg-slate-100 hover:text-slate-900 disabled:text-slate-400',
+  fantasma: 'text-brand-600 hover:bg-brand-50 disabled:text-slate-400',
 }
 
 export function Bottone({
@@ -23,7 +23,7 @@ export function Bottone({
     <button
       {...props}
       disabled={props.disabled || caricamento}
-      className={`inline-flex min-h-11 items-center justify-center gap-2 rounded-lg px-3.5 text-sm font-medium transition-colors active:scale-[0.98] md:min-h-9 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand-500 ${stiliVariante[variante]} ${className}`}
+      className={`premibile inline-flex min-h-11 items-center justify-center gap-2 rounded-full px-5 text-[15px] font-medium md:min-h-10 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand-500 ${stiliVariante[variante]} ${className}`}
     >
       {caricamento && <Spinner piccolo />}
       {children}
@@ -34,7 +34,7 @@ export function Bottone({
 export function Campo({ etichetta, aiuto, errore, children }: { etichetta: string; aiuto?: string; errore?: string; children: ReactNode }) {
   return (
     <label className="block">
-      <span className="mb-1.5 block text-[13px] font-medium text-slate-700">{etichetta}</span>
+      <span className="mb-1.5 block px-1 text-[13px] font-medium text-slate-600">{etichetta}</span>
       {children}
       {aiuto && !errore && <span className="mt-1 block text-xs text-slate-500">{aiuto}</span>}
       {errore && <span className="mt-1 block text-xs text-red-600">{errore}</span>}
@@ -43,7 +43,7 @@ export function Campo({ etichetta, aiuto, errore, children }: { etichetta: strin
 }
 
 const stileInput =
-  'block w-full min-h-11 rounded-lg border-0 bg-white px-3 py-2 text-slate-900 ring-1 ring-slate-200 transition-shadow placeholder:text-slate-400 hover:ring-slate-300 focus:ring-2 focus:ring-brand-500 focus:outline-none disabled:bg-slate-50 md:min-h-9'
+  'block w-full min-h-12 rounded-xl border-0 bg-white px-3.5 py-2 text-slate-900 ring-1 ring-slate-300 transition-shadow placeholder:text-slate-400 focus:ring-[3px] focus:ring-brand-500/40 focus:outline-none disabled:bg-slate-100 md:min-h-11'
 
 export function Input(props: InputHTMLAttributes<HTMLInputElement>) {
   return <input {...props} className={`${stileInput} ${props.className ?? ''}`} />
@@ -58,12 +58,12 @@ export function AreaTesto(props: TextareaHTMLAttributes<HTMLTextAreaElement>) {
 }
 
 export function Scheda({ children, className = '' }: { children: ReactNode; className?: string }) {
-  return <div className={`rounded-xl bg-white p-4 ring-1 ring-slate-200 ${className}`}>{children}</div>
+  return <div className={`rounded-2xl bg-white p-4 shadow-sm ${className}`}>{children}</div>
 }
 
 export function SchedaLink({ to, children }: { to: string; children: ReactNode }) {
   return (
-    <Link to={to} className="relative block rounded-xl bg-white p-4 ring-1 ring-slate-200 transition-colors hover:bg-slate-50 active:bg-slate-100">
+    <Link to={to} className="premibile relative block rounded-2xl bg-white p-4 shadow-sm hover:shadow-md">
       {children}
     </Link>
   )
@@ -89,7 +89,7 @@ export function Caricamento() {
 
 export function Vuoto({ titolo, testo, azione }: { titolo: string; testo?: string; azione?: ReactNode }) {
   return (
-    <div className="rounded-xl bg-slate-50 px-4 py-10 text-center">
+    <div className="rounded-2xl bg-white px-4 py-10 text-center shadow-sm">
       <p className="font-medium text-slate-700">{titolo}</p>
       {testo && <p className="mt-1 text-sm text-slate-500">{testo}</p>}
       {azione && <div className="mt-4">{azione}</div>}
@@ -104,7 +104,7 @@ export function Avviso({ tipo = 'errore', children }: { tipo?: 'errore' | 'succe
     info: 'bg-brand-50 text-brand-700 ring-brand-100',
   }[tipo]
   return (
-    <div role={tipo === 'errore' ? 'alert' : 'status'} className={`rounded-lg px-3 py-2 text-sm ring-1 ${stile}`}>
+    <div role={tipo === 'errore' ? 'alert' : 'status'} className={`rounded-xl px-3.5 py-2.5 text-sm ring-1 ${stile}`}>
       {children}
     </div>
   )
@@ -115,11 +115,11 @@ export function Intestazione({ titolo, sottotitolo, azione, indietro }: { titolo
     <div className="mb-4 flex items-start justify-between gap-3">
       <div className="min-w-0">
         {indietro && (
-          <Link to={indietro} className="-ml-1 inline-flex min-h-11 items-center px-1 text-sm text-slate-600 hover:text-slate-900">
+          <Link to={indietro} className="-ml-1 inline-flex min-h-11 items-center px-1 text-[15px] text-brand-600 hover:underline">
             ← Indietro
           </Link>
         )}
-        <h1 className="truncate text-xl font-semibold tracking-tight md:text-[22px]">{titolo}</h1>
+        <h1 className="truncate text-[28px] leading-tight font-bold md:text-[34px]">{titolo}</h1>
         {sottotitolo && <p className="mt-0.5 text-sm text-slate-500">{sottotitolo}</p>}
       </div>
       {azione && <div className="shrink-0">{azione}</div>}
@@ -127,12 +127,12 @@ export function Intestazione({ titolo, sottotitolo, azione, indietro }: { titolo
   )
 }
 
-const puntiTurno: Record<StatoTurno, string> = {
-  proposto: 'bg-amber-500',
-  confermato: 'bg-emerald-500',
-  rifiutato: 'bg-red-500',
-  completato: 'bg-slate-400',
-  annullato: 'bg-slate-300',
+const tinteTurno: Record<StatoTurno, string> = {
+  proposto: 'bg-orange-100 text-orange-700',
+  confermato: 'bg-green-100 text-green-700',
+  rifiutato: 'bg-red-100 text-red-700',
+  completato: 'bg-slate-100 text-slate-600',
+  annullato: 'bg-slate-100 text-slate-500',
 }
 const etichetteTurno: Record<StatoTurno, string> = {
   proposto: 'Da confermare',
@@ -142,40 +142,32 @@ const etichetteTurno: Record<StatoTurno, string> = {
   annullato: 'Annullato',
 }
 
-/** Etichetta di stato: puntino colorato e testo neutro, come nelle app di lavoro */
-function Stato({ punto, barrato, children }: { punto: string; barrato?: boolean; children: ReactNode }) {
-  return (
-    <span className={`inline-flex items-center gap-1.5 rounded-full bg-white px-2 py-0.5 text-xs font-medium text-slate-700 ring-1 ring-slate-200 ${barrato ? 'line-through' : ''}`}>
-      <span className={`puntino h-1.5 w-1.5 ${punto}`} aria-hidden="true" />
-      {children}
-    </span>
-  )
+/** Etichetta di stato: pillola tinta, come nelle app di Apple */
+function Stato({ tinta, barrato, children }: { tinta: string; barrato?: boolean; children: ReactNode }) {
+  return <span className={`inline-flex items-center rounded-full px-2.5 py-0.5 text-xs font-semibold ${tinta} ${barrato ? 'line-through' : ''}`}>{children}</span>
 }
 
 export function BadgeTurno({ stato }: { stato: StatoTurno }) {
-  return <Stato punto={puntiTurno[stato]} barrato={stato === 'annullato'}>{etichetteTurno[stato]}</Stato>
+  return <Stato tinta={tinteTurno[stato]} barrato={stato === 'annullato'}>{etichetteTurno[stato]}</Stato>
 }
 
-const puntiEvento: Record<StatoEvento, string> = {
-  pianificato: 'bg-brand-500',
-  concluso: 'bg-slate-400',
-  annullato: 'bg-slate-300',
+const tinteEvento: Record<StatoEvento, string> = {
+  pianificato: 'bg-brand-100 text-brand-700',
+  concluso: 'bg-slate-100 text-slate-600',
+  annullato: 'bg-slate-100 text-slate-500',
 }
 
 export function BadgeEvento({ stato }: { stato: StatoEvento }) {
   const testo = { pianificato: 'Pianificato', concluso: 'Concluso', annullato: 'Annullato' }[stato]
   if (!testo) return null
-  return <Stato punto={puntiEvento[stato]}>{testo}</Stato>
+  return <Stato tinta={tinteEvento[stato]}>{testo}</Stato>
 }
 
 export function Statistica({ etichetta, valore, evidenzia }: { etichetta: string; valore: ReactNode; evidenzia?: boolean }) {
   return (
-    <div className="rounded-xl bg-white p-4 ring-1 ring-slate-200">
-      <p className="flex items-center gap-1.5 text-[13px] text-slate-500">
-        {evidenzia && <span className="puntino h-1.5 w-1.5 bg-amber-500" aria-hidden="true" />}
-        {etichetta}
-      </p>
-      <p className={`mt-1 text-[26px] leading-tight font-semibold tracking-tight tabular-nums ${evidenzia ? 'text-amber-700' : ''}`}>{typeof valore === 'number' ? <Conteggio valore={valore} /> : valore}</p>
+    <div className="rounded-2xl bg-white p-4 shadow-sm">
+      <p className="text-[13px] font-medium text-slate-500">{etichetta}</p>
+      <p className={`mt-1 text-[28px] leading-tight font-semibold tracking-tight tabular-nums ${evidenzia ? 'text-orange-600' : ''}`}>{typeof valore === 'number' ? <Conteggio valore={valore} /> : valore}</p>
     </div>
   )
 }

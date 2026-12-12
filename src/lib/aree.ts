@@ -45,19 +45,19 @@ export const TRACCIATI = {
 
 export type NomeIcona = keyof typeof TRACCIATI
 
-// Tinte tenui delle aree (classi complete: Tailwind le legge così come sono scritte).
-// Riconoscono l'area senza competere con il bordeaux delle azioni (DESIGN.md, The Quiet Tint Rule).
+// Colori delle aree come le icone delle Impostazioni di iPhone: quadratino pieno, simbolo bianco
+// (classi complete: Tailwind le legge così come sono scritte).
 export const COLORI = {
-  vino: 'bg-brand-50 text-brand-700',
-  emerald: 'bg-emerald-50 text-emerald-800',
-  orange: 'bg-orange-50 text-orange-800',
-  sky: 'bg-sky-50 text-sky-800',
-  prugna: 'bg-purple-50 text-purple-800',
-  teal: 'bg-teal-50 text-teal-800',
-  green: 'bg-lime-50 text-lime-800',
-  amber: 'bg-amber-50 text-amber-800',
-  rose: 'bg-rose-50 text-rose-800',
-  slate: 'bg-slate-100 text-slate-700',
+  vino: 'bg-brand-600 text-white',
+  emerald: 'bg-[#34c759] text-white',
+  orange: 'bg-[#ff9500] text-white',
+  sky: 'bg-[#007aff] text-white',
+  prugna: 'bg-[#af52de] text-white',
+  teal: 'bg-[#30b0c7] text-white',
+  green: 'bg-[#00c7be] text-white',
+  amber: 'bg-[#ffcc00] text-white',
+  rose: 'bg-[#ff2d55] text-white',
+  slate: 'bg-[#8e8e93] text-white',
 } as const
 export type Colore = keyof typeof COLORI
 

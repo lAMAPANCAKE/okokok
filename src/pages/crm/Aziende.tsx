@@ -47,7 +47,7 @@ export default function Aziende() {
         azione={
           <div className="flex gap-2">
             <Link to="/importa?tipo=aziende" className="inline-flex min-h-11 items-center rounded-xl px-3 text-sm font-medium text-slate-700 ring-1 ring-slate-300">Importa Excel</Link>
-            <Link to="/crm/nuova" className="inline-flex min-h-11 items-center rounded-lg bg-brand-600 px-3.5 text-sm font-medium text-white transition-colors hover:bg-brand-700 md:min-h-9">+ Nuova</Link>
+            <Link to="/crm/nuova" className="inline-flex min-h-11 items-center premibile rounded-full bg-brand-600 px-4 text-[15px] font-medium text-white hover:bg-brand-700 md:min-h-10">+ Nuova</Link>
           </div>
         }
       />
@@ -82,7 +82,7 @@ export default function Aziende() {
                   role="tab"
                   aria-selected={filtro === s}
                   onClick={() => setFiltro(s)}
-                  className={`min-h-9 rounded-lg px-3 text-sm font-medium whitespace-nowrap ring-1 ${filtro === s ? 'bg-slate-100 text-slate-900 ring-slate-300' : 'bg-white text-slate-700 ring-slate-300'}`}
+                  className={`min-h-9 rounded-full px-3.5 text-sm font-medium whitespace-nowrap ring-1 ${filtro === s ? 'bg-slate-900 text-white ring-slate-900' : 'bg-white text-slate-700 ring-slate-300'}`}
                 >
                   {s === 'tutte' ? `Tutte (${dati.aziende.length})` : `${ETICHETTA_PIPELINE[s]} (${conteggi[s] ?? 0})`}
                 </button>

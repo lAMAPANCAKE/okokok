@@ -22,8 +22,8 @@ export default defineConfig(({ mode }) => {
         start_url: base,
         scope: base,
         display: 'standalone',
-        background_color: '#ffffff',
-        theme_color: '#ffffff',
+        background_color: '#f5f5f7',
+        theme_color: '#f5f5f7',
         icons: [{ src: 'icon.svg', sizes: 'any', type: 'image/svg+xml', purpose: 'any maskable' }],
       },
       workbox: {

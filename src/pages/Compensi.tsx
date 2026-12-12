@@ -43,9 +43,9 @@ function SelettoreMese({ mese, onCambia }: { mese: string; onCambia: (m: string)
 
 function Schede<T extends string>({ valore, opzioni, onCambia }: { valore: T; opzioni: { id: T; etichetta: string }[]; onCambia: (v: T) => void }) {
   return (
-    <div className="mb-4 grid rounded-xl bg-slate-200/70 p-1 text-sm font-medium print:hidden" style={{ gridTemplateColumns: `repeat(${opzioni.length}, 1fr)` }} role="tablist">
+    <div className="mb-4 grid rounded-[10px] bg-slate-200/80 p-0.5 text-[13px] font-semibold print:hidden" style={{ gridTemplateColumns: `repeat(${opzioni.length}, 1fr)` }} role="tablist">
       {opzioni.map((o) => (
-        <button key={o.id} role="tab" aria-selected={valore === o.id} onClick={() => onCambia(o.id)} className={`min-h-10 rounded-lg ${valore === o.id ? 'bg-white shadow-sm' : 'text-slate-600'}`}>
+        <button key={o.id} role="tab" aria-selected={valore === o.id} onClick={() => onCambia(o.id)} className={`min-h-9 rounded-[8px] ${valore === o.id ? 'bg-white shadow-md' : 'text-slate-700'}`}>
           {o.etichetta}
         </button>
       ))}
