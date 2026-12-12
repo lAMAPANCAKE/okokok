@@ -24,7 +24,7 @@ Il sopralluogo è la fonte di tutto: foto per zona, sala 3D con i coperti contat
 - Ruoli: admin, responsabile, collaboratore; i permessi del database (RLS Supabase) decidono chi vede cosa.
 
 ## Capabilities and Constraints
-- React + Vite + Tailwind, Supabase (Postgres, Auth, Storage), pubblicata su GitHub Pages.
+- React + Vite + Tailwind, Supabase (Postgres, Auth, Storage), pubblicata su Vercel.
 - Sala 3D in three.js con modelli pronti (matrimonio, gala, convention, aperitivo…) e arredi disegnati in codice.
 - Rendering per il cliente tramite ChatGPT (flusso semi-manuale).
 - Accesso anche con nome utente (es. `admin`).

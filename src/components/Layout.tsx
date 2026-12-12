@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react'
+import { Suspense, useEffect, useRef, useState } from 'react'
 import { Link, NavLink, Outlet, useLocation } from 'react-router-dom'
 import { useAuth, usePermessi } from '../auth/AuthProvider'
 import { apreFoglio, chiudeFoglio, sfuma, useCambioPagina } from '../lib/animazioni'
@@ -7,6 +7,7 @@ import { nomeCompleto } from '../lib/format'
 import { AZIONI_NUOVO, areeVisibili, type Colore, type NomeIcona } from '../lib/aree'
 import { ChipIcona, Icona } from './aree'
 import { Campanella } from './Notifiche'
+import { Caricamento } from './ui'
 
 interface VoceBarra {
   to: string
@@ -97,7 +98,11 @@ export function Layout() {
         </header>
 
         <main ref={pagina} className="mx-auto w-full max-w-3xl px-4 pt-5 pb-28 md:pb-10">
-          <Outlet />
+          {/* Le schermate si scaricano a richiesta (React.lazy in App.tsx):
+              mentre arrivano, la cornice resta e si vede solo il caricamento */}
+          <Suspense fallback={<Caricamento />}>
+            <Outlet />
+          </Suspense>
         </main>
       </div>
 
