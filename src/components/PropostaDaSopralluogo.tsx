@@ -95,7 +95,7 @@ export function PropostaDaSopralluogo({ sopralluogoId, ospiti, regole, giaPresen
         <>
           {gruppi.map(({ g, voci }) => (
             <section key={g}>
-              <h3 className="mb-1 text-xs font-semibold tracking-wide text-slate-500 uppercase">{g}</h3>
+              <h3 className="mb-1 text-xs font-medium text-slate-500">{g}</h3>
               <ul className="divide-y divide-slate-100 rounded-xl ring-1 ring-slate-200">
                 {voci.map((v) => (
                   <li key={v.chiave}>

@@ -252,7 +252,7 @@ export default function OrdineServizio() {
             <Scheda className="space-y-3">
               {portate.filter((p) => o.menu.some((m) => m.portata === p)).map((p) => (
                 <div key={p}>
-                  <p className="text-xs font-semibold tracking-wide text-slate-500 uppercase">{p}</p>
+                  <p className="text-xs font-medium text-slate-500">{p}</p>
                   <ul className="mt-1 space-y-1.5">
                     {o.menu.filter((m) => m.portata === p).map((m, i) => (
                       <li key={i}>

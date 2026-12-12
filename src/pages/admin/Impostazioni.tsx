@@ -206,7 +206,7 @@ export default function Impostazioni() {
                     type="button"
                     aria-pressed={attivo}
                     onClick={() => setObbligatori((o) => (attivo ? o.filter((x) => x !== t) : [...o, t]))}
-                    className={`min-h-10 rounded-full px-4 text-sm font-medium ring-1 ${attivo ? 'bg-slate-900 text-white ring-slate-900' : 'bg-white text-slate-700 ring-slate-300'}`}
+                    className={`min-h-9 rounded-lg px-3 text-sm font-medium ring-1 ${attivo ? 'bg-slate-100 text-slate-900 ring-slate-300' : 'bg-white text-slate-700 ring-slate-300'}`}
                   >
                     {ETICHETTA_DOCUMENTO[t]}
                   </button>

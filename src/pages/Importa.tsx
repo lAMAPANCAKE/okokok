@@ -264,7 +264,7 @@ export default function Importa() {
             <div className="overflow-x-auto">
               <table className="w-full min-w-[560px] text-left text-sm">
                 <thead>
-                  <tr className="border-b border-slate-200 text-xs text-slate-500 uppercase">
+                  <tr className="border-b border-slate-200 text-xs font-medium text-slate-500">
                     <th className="py-2 pr-2 font-medium">Riga</th>
                     {tipo === 'personale' ? (
                       <><th className="py-2 pr-2 font-medium">Nome</th><th className="py-2 pr-2 font-medium">Email</th><th className="py-2 pr-2 font-medium">Telefono</th><th className="py-2 pr-2 font-medium">Ruolo · Tariffa</th></>

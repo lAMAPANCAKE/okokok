@@ -129,7 +129,7 @@ function SchedaSaldo({ saldo }: { saldo: Saldo | undefined }) {
   if (!saldo) return null
   return (
     <Scheda className="mb-4">
-      <p className="text-xs font-medium tracking-wide text-slate-500 uppercase">Saldo da ricevere</p>
+      <p className="text-xs font-medium text-slate-500">Saldo da ricevere</p>
       <p className={`mt-1 text-3xl font-semibold tabular-nums ${Number(saldo.saldo) < 0 ? 'text-red-700' : ''}`}>{formatEuro(saldo.saldo)}</p>
       <dl className="mt-3 grid grid-cols-3 gap-2 text-sm">
         <div><dt className="text-slate-500">Compensi</dt><dd className="tabular-nums">{formatEuro(saldo.compensi)}</dd></div>

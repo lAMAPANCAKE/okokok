@@ -255,7 +255,7 @@ export default function ZonaDettaglio() {
                   type="button"
                   aria-pressed={attiva}
                   onClick={() => imposta({ voci: attiva ? form.voci.filter((x) => x !== v) : [...form.voci, v] })}
-                  className={`min-h-10 rounded-full px-3 text-sm ring-1 ${attiva ? 'bg-slate-900 text-white ring-slate-900' : 'bg-white text-slate-700 ring-slate-300'}`}
+                  className={`min-h-9 rounded-lg px-3 text-sm ring-1 ${attiva ? 'bg-slate-100 text-slate-900 ring-slate-300' : 'bg-white text-slate-700 ring-slate-300'}`}
                 >
                   {attiva ? '✓ ' : ''}{v}
                 </button>
@@ -299,7 +299,7 @@ export default function ZonaDettaglio() {
                   role="radio"
                   aria-checked={form.stile.momento === m}
                   onClick={() => impostaStile({ momento: form.stile.momento === m ? undefined : m })}
-                  className={`inline-flex min-h-12 items-center justify-center gap-2 rounded-xl text-sm font-medium ring-1 ${form.stile.momento === m ? 'bg-slate-900 text-white ring-slate-900' : 'bg-white text-slate-700 ring-slate-300'}`}
+                  className={`inline-flex min-h-12 items-center justify-center gap-2 rounded-xl text-sm font-medium ring-1 ${form.stile.momento === m ? 'bg-slate-100 text-slate-900 ring-slate-300' : 'bg-white text-slate-700 ring-slate-300'}`}
                 >
                   <Icona nome={m === 'giorno' ? 'sole' : 'luna'} className="h-4 w-4" />{m === 'giorno' ? 'Giorno' : 'Sera'}
                 </button>

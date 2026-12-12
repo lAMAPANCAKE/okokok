@@ -232,7 +232,7 @@ export function ModuloProfilo({ profilo, intestazione, etichettaSalva = 'Salva',
                 type="button"
                 aria-pressed={attiva}
                 onClick={() => alternaCompetenza(c)}
-                className={`min-h-10 rounded-full px-4 text-sm font-medium ring-1 ${attiva ? 'bg-slate-900 text-white ring-slate-900' : 'bg-white text-slate-700 ring-slate-300'}`}
+                className={`min-h-9 rounded-lg px-3 text-sm font-medium ring-1 ${attiva ? 'bg-slate-100 text-slate-900 ring-slate-300' : 'bg-white text-slate-700 ring-slate-300'}`}
               >
                 {c}
               </button>
