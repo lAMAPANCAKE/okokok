@@ -39,6 +39,10 @@ function DatiAziendali({ impostazioni, onSalvato }: { impostazioni: TipoImpostaz
     validita_preventivo_giorni: String(impostazioni.validita_preventivo_giorni),
     coperti_min: String(impostazioni.coperti_per_cameriere_min ?? 10),
     coperti_max: String(impostazioni.coperti_per_cameriere_max ?? 12),
+    iban_pagamenti: impostazioni.iban_pagamenti ?? '',
+    intestatario_pagamenti: impostazioni.intestatario_pagamenti ?? '',
+    acconto_pct_default: String(impostazioni.acconto_pct_default ?? 30),
+    soglia_margine_avviso: impostazioni.soglia_margine_avviso === null || impostazioni.soglia_margine_avviso === undefined ? '' : String(impostazioni.soglia_margine_avviso),
   })
   const [esito, setEsito] = useState<{ tipo: 'errore' | 'successo'; testo: string } | null>(null)
   const [invio, setInvio] = useState(false)
@@ -49,6 +53,13 @@ function DatiAziendali({ impostazioni, onSalvato }: { impostazioni: TipoImpostaz
     setEsito(null)
     const copertiMin = parseInt(valori.coperti_min, 10), copertiMax = parseInt(valori.coperti_max, 10)
     if (!(copertiMin >= 1 && copertiMax >= copertiMin && copertiMax <= 100)) return setEsito({ tipo: 'errore', testo: 'Coperti per cameriere: indica due numeri tra 1 e 100, il primo non più grande del secondo' })
+    const percentuale = (v: string) => Number(v.replace(',', '.'))
+    const acconto = percentuale(valori.acconto_pct_default)
+    if (!(acconto >= 0 && acconto <= 100)) return setEsito({ tipo: 'errore', testo: 'Acconto predefinito: una percentuale tra 0 e 100' })
+    const soglia = valori.soglia_margine_avviso.trim() ? percentuale(valori.soglia_margine_avviso) : null
+    if (soglia !== null && !(soglia >= 0 && soglia <= 100)) return setEsito({ tipo: 'errore', testo: 'Soglia margine: una percentuale tra 0 e 100' })
+    const iban = valori.iban_pagamenti.replace(/\s+/g, '').toUpperCase()
+    if (iban && !/^[A-Z]{2}\d{2}[A-Z0-9]{10,30}$/.test(iban)) return setEsito({ tipo: 'errore', testo: 'IBAN non valido: controlla di averlo copiato per intero' })
     setInvio(true)
     const testo = (v: string) => v.trim() || null
     const { error } = await supabase
@@ -64,6 +75,10 @@ function DatiAziendali({ impostazioni, onSalvato }: { impostazioni: TipoImpostaz
         validita_preventivo_giorni: Math.max(1, parseInt(valori.validita_preventivo_giorni, 10) || 30),
         coperti_per_cameriere_min: copertiMin,
         coperti_per_cameriere_max: copertiMax,
+        iban_pagamenti: iban || null,
+        intestatario_pagamenti: testo(valori.intestatario_pagamenti),
+        acconto_pct_default: acconto,
+        soglia_margine_avviso: soglia,
       })
       .eq('id', true)
     setInvio(false)
@@ -114,6 +129,26 @@ function DatiAziendali({ impostazioni, onSalvato }: { impostazioni: TipoImpostaz
         <Campo etichetta="Condizioni generali" aiuto="Stampate in fondo a ogni preventivo (pagamenti, cancellazioni, cosa è escluso…)">
           <AreaTesto rows={4} value={valori.condizioni_preventivo} onChange={(e) => imposta('condizioni_preventivo')(e.target.value)} />
         </Campo>
+        <div className="space-y-4 border-t border-slate-100 pt-4">
+          <div>
+            <p className="font-medium">Accettazione online e acconto</p>
+            <p className="text-sm text-slate-500">Il cliente vede queste coordinate dopo aver firmato il preventivo dal link.</p>
+          </div>
+          <div className="grid gap-3 sm:grid-cols-2">
+            <Campo etichetta="IBAN per i bonifici">
+              <Input value={valori.iban_pagamenti} onChange={(e) => imposta('iban_pagamenti')(e.target.value)} placeholder="IT…" autoComplete="off" />
+            </Campo>
+            <Campo etichetta="Intestatario del conto" aiuto="Se vuoto si usa la ragione sociale">
+              <Input value={valori.intestatario_pagamenti} onChange={(e) => imposta('intestatario_pagamenti')(e.target.value)} />
+            </Campo>
+            <Campo etichetta="Acconto predefinito %" aiuto="Proposto quando generi il link; 0 = nessun acconto">
+              <Input inputMode="decimal" value={valori.acconto_pct_default} onChange={(e) => imposta('acconto_pct_default')(e.target.value)} />
+            </Campo>
+            <Campo etichetta="Avviso margine sotto il %" aiuto="Facoltativo: avvisa prima di mandare un preventivo poco redditizio">
+              <Input inputMode="decimal" value={valori.soglia_margine_avviso} onChange={(e) => imposta('soglia_margine_avviso')(e.target.value)} />
+            </Campo>
+          </div>
+        </div>
         {esito && <Avviso tipo={esito.tipo}>{esito.testo}</Avviso>}
         <Bottone type="submit" caricamento={invio}>Salva dati aziendali</Bottone>
       </form>

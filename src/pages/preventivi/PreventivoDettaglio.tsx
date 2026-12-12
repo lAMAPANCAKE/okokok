@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useState, type FormEvent } from 'react'
 import { Link, useNavigate, useParams, useSearchParams } from 'react-router-dom'
 import { usePermessi } from '../../auth/AuthProvider'
+import { AccettazioneOnline } from '../../components/AccettazioneOnline'
 import { BadgePreventivo } from '../../components/commerciale'
 import { ConteggioEuro } from '../../components/Conteggio'
 import { PropostaDaSopralluogo } from '../../components/PropostaDaSopralluogo'
@@ -389,7 +390,7 @@ export default function PreventivoDettaglio() {
       {/* Azioni principali */}
       <div className="mb-4 flex flex-wrap gap-2">
         <Bottone variante="secondario" className="min-h-10 text-sm" onClick={() => void pdf()} disabled={modificato}>Scarica PDF</Bottone>
-        {bozza && <Bottone className="min-h-10 text-sm" disabled={modificato} onClick={() => void cambiaStato('inviato')}>Segna come inviato</Bottone>}
+        {bozza && <Bottone variante="secondario" className="min-h-10 text-sm" disabled={modificato} onClick={() => void cambiaStato('inviato')}>Segna come inviato</Bottone>}
         {p.stato === 'inviato' && !esito && (
           <>
             <Bottone className="min-h-10 text-sm" onClick={() => void cambiaStato('accettato')}>Accettato</Bottone>
@@ -415,6 +416,10 @@ export default function PreventivoDettaglio() {
             <Bottone variante="fantasma" className="min-h-10 text-sm" onClick={() => setEsito(null)}>Annulla</Bottone>
           </div>
         </Scheda>
+      )}
+
+      {(p.stato !== 'perso') && dati.voci.length > 0 && (
+        <AccettazioneOnline p={p} totali={dati.totali} imp={dati.imp} azienda={dati.azienda} modificato={modificato} onCambiato={() => void ricarica()} />
       )}
 
       {dati.sopralluogo && (
@@ -484,7 +489,7 @@ export default function PreventivoDettaglio() {
             <li key={r.chiave}>
               <Scheda className="space-y-3">
                 <div className="flex items-start gap-2">
-                  <Select disabled={!bozza} className="w-36 shrink-0" value={r.tipo} onChange={(e) => impostaRiga(r.chiave, 'tipo', e.target.value)} aria-label="Tipo di voce">
+                  <Select disabled={!bozza} className="w-36! shrink-0" value={r.tipo} onChange={(e) => impostaRiga(r.chiave, 'tipo', e.target.value)} aria-label="Tipo di voce">
                     <option value="personale">Personale</option>
                     <option value="servizio">Servizio</option>
                     <option value="altro">Altro</option>

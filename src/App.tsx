@@ -56,6 +56,7 @@ const ModuloFattura = lazy(() => import('./pages/fatture/ModuloFattura'))
 const Allestimento3D = lazy(() => import('./pages/sopralluoghi/Allestimento3D'))
 // L'import Excel (ExcelJS) si scarica solo quando serve
 const Importa = lazy(() => import('./pages/Importa'))
+const PreventivoPubblico = lazy(() => import('./pages/pubblico/PreventivoPubblico'))
 
 function Protetta({ children }: { children: ReactNode }) {
   const { session, profilo, caricamento, recuperoPassword, esci } = useAuth()
@@ -123,6 +124,8 @@ export default function App() {
           <Route path="/registrati" element={<SoloOspite><Suspense fallback={<Caricamento />}><Registrati /></Suspense></SoloOspite>} />
           <Route path="/reimposta-password" element={<Suspense fallback={<Caricamento />}><ReimpostaPassword /></Suspense>} />
           <Route path="/benvenuto" element={<Suspense fallback={<Caricamento />}><Benvenuto /></Suspense>} />
+          {/* Pagina pubblica per il cliente: nessun accesso richiesto */}
+          <Route path="/p/:token" element={<Suspense fallback={<Caricamento />}><PreventivoPubblico /></Suspense>} />
 
           <Route
             path="/sopralluoghi/:id/allestimento"

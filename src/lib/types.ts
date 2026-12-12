@@ -90,6 +90,10 @@ export interface Impostazioni {
   /** Regola dei camerieri: 1 ogni min–max coperti */
   coperti_per_cameriere_min: number
   coperti_per_cameriere_max: number
+  iban_pagamenti: string | null
+  intestatario_pagamenti: string | null
+  acconto_pct_default: number
+  soglia_margine_avviso: number | null
 }
 
 export interface RiepilogoMensile {
@@ -269,7 +273,57 @@ export interface Preventivo {
   iva_pct: number
   note_cliente: string | null
   note_interne: string | null
+  acconto_pct: number | null
+  acconto_importo: number | null
   created_at: string
+}
+
+export type StatoLinkPreventivo = 'attivo' | 'accettato' | 'rifiutato' | 'scaduto' | 'revocato'
+
+export interface LinkPreventivo {
+  id: string
+  preventivo_id: string
+  scade_il: string
+  stato: StatoLinkPreventivo
+  created_at: string
+}
+
+export interface AccettazionePreventivo {
+  id: string
+  link_id: string
+  esito: 'accettato' | 'rifiutato'
+  nome_firmatario: string
+  email_firmatario: string | null
+  firma_path: string | null
+  snapshot_hash: string
+  motivo_rifiuto: string | null
+  ip: string | null
+  user_agent: string | null
+  created_at: string
+}
+
+export interface RichiestaPagamento {
+  id: string
+  preventivo_id: string
+  tipo: 'acconto' | 'saldo'
+  importo: number
+  stato: 'in_attesa' | 'pagata' | 'scaduta' | 'annullata'
+  metodo: 'bonifico' | 'online'
+  pagata_il: string | null
+  created_at: string
+}
+
+/** Quello che il cliente vede e firma (congelato alla generazione del link) */
+export interface SnapshotPreventivo {
+  versione: 1
+  emittente: { ragione_sociale: string | null; indirizzo: string | null; partita_iva: string | null; email: string | null; telefono: string | null }
+  cliente: { nome: string; referente: string | null }
+  preventivo: { numero: string; titolo: string; data_evento: string | null; luogo: string | null; ospiti: number | null; data_invio: string | null; valido_fino: string | null; note_cliente: string | null }
+  voci: { tipo: TipoVoce; descrizione: string; quantita: number; ore: number | null; prezzo_unitario: number; importo: number }[]
+  totali: { subtotale: number; sconto_pct: number; sconto: number; imponibile: number; iva_pct: number; iva: number; totale: number }
+  condizioni: string | null
+  acconto: { pct: number; importo: number }
+  pagamento: { metodo: 'bonifico'; iban: string | null; intestatario: string | null; causale: string }
 }
 
 export type TipoVoce = 'personale' | 'servizio' | 'altro'
