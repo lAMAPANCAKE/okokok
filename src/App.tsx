@@ -4,42 +4,53 @@ import { AuthProvider, useAuth, usePermessi } from './auth/AuthProvider'
 import { Layout } from './components/Layout'
 import { Avviso, Bottone, Caricamento } from './components/ui'
 import { configurato } from './lib/supabase'
-import Benvenuto from './pages/auth/Benvenuto'
 import Login, { GuscioAuth } from './pages/auth/Login'
-import RecuperaPassword from './pages/auth/RecuperaPassword'
-import Registrati from './pages/auth/Registrati'
-import ReimpostaPassword from './pages/auth/ReimpostaPassword'
-import Compensi from './pages/Compensi'
 import Dashboard from './pages/Dashboard'
-import EventoDettaglio from './pages/eventi/EventoDettaglio'
-import Eventi from './pages/eventi/Eventi'
-import ModuloEvento from './pages/eventi/ModuloEvento'
-import DisponibilitaPersonale from './pages/DisponibilitaPersonale'
-import GruppoLavoro from './pages/eventi/GruppoLavoro'
-import ListaCarico from './pages/eventi/ListaCarico'
-import OrdineServizio from './pages/eventi/OrdineServizio'
-import AziendaDettaglio from './pages/crm/AziendaDettaglio'
-import Aziende from './pages/crm/Aziende'
-import ModuloAzienda from './pages/crm/ModuloAzienda'
-import Disponibilita from './pages/Disponibilita'
-import Documenti from './pages/Documenti'
-import Personale from './pages/Personale'
-import Report from './pages/Report'
-import Menu from './pages/Menu'
-import PreventivoDettaglio, { NuovoPreventivo } from './pages/preventivi/PreventivoDettaglio'
-import Preventivi from './pages/preventivi/Preventivi'
-import SopralluogoDettaglio, { NuovoSopralluogo } from './pages/sopralluoghi/SopralluogoDettaglio'
-import ZonaDettaglio from './pages/sopralluoghi/ZonaDettaglio'
-import Sopralluoghi from './pages/sopralluoghi/Sopralluoghi'
-import MieiTurni from './pages/MieiTurni'
-import Notifiche from './pages/Notifiche'
-import Rimborsi from './pages/Rimborsi'
-import Profilo from './pages/Profilo'
-import Impostazioni from './pages/admin/Impostazioni'
-import Utenti from './pages/admin/Utenti'
-import Fatture from './pages/fatture/Fatture'
-import FatturaDettaglio from './pages/fatture/FatturaDettaglio'
-import ModuloFattura from './pages/fatture/ModuloFattura'
+
+// Le schermate si scaricano solo quando servono: il primo caricamento resta
+// leggero anche con poca rete. Nel pacchetto principale restano solo Login
+// (prima schermata da sloggati, contiene anche GuscioAuth usato qui sotto)
+// e Dashboard (home dopo l'accesso).
+const Benvenuto = lazy(() => import('./pages/auth/Benvenuto'))
+const RecuperaPassword = lazy(() => import('./pages/auth/RecuperaPassword'))
+const Registrati = lazy(() => import('./pages/auth/Registrati'))
+const ReimpostaPassword = lazy(() => import('./pages/auth/ReimpostaPassword'))
+const Compensi = lazy(() => import('./pages/Compensi'))
+const EventoDettaglio = lazy(() => import('./pages/eventi/EventoDettaglio'))
+const Eventi = lazy(() => import('./pages/eventi/Eventi'))
+const ModuloEvento = lazy(() => import('./pages/eventi/ModuloEvento'))
+const DisponibilitaPersonale = lazy(() => import('./pages/DisponibilitaPersonale'))
+const GruppoLavoro = lazy(() => import('./pages/eventi/GruppoLavoro'))
+const ListaCarico = lazy(() => import('./pages/eventi/ListaCarico'))
+const OrdineServizio = lazy(() => import('./pages/eventi/OrdineServizio'))
+const AziendaDettaglio = lazy(() => import('./pages/crm/AziendaDettaglio'))
+const Aziende = lazy(() => import('./pages/crm/Aziende'))
+const ModuloAzienda = lazy(() => import('./pages/crm/ModuloAzienda'))
+const Disponibilita = lazy(() => import('./pages/Disponibilita'))
+const Documenti = lazy(() => import('./pages/Documenti'))
+const Personale = lazy(() => import('./pages/Personale'))
+const Report = lazy(() => import('./pages/Report'))
+const Menu = lazy(() => import('./pages/Menu'))
+const PreventivoDettaglio = lazy(() => import('./pages/preventivi/PreventivoDettaglio'))
+const NuovoPreventivo = lazy(() =>
+  import('./pages/preventivi/PreventivoDettaglio').then((m) => ({ default: m.NuovoPreventivo })),
+)
+const Preventivi = lazy(() => import('./pages/preventivi/Preventivi'))
+const SopralluogoDettaglio = lazy(() => import('./pages/sopralluoghi/SopralluogoDettaglio'))
+const NuovoSopralluogo = lazy(() =>
+  import('./pages/sopralluoghi/SopralluogoDettaglio').then((m) => ({ default: m.NuovoSopralluogo })),
+)
+const ZonaDettaglio = lazy(() => import('./pages/sopralluoghi/ZonaDettaglio'))
+const Sopralluoghi = lazy(() => import('./pages/sopralluoghi/Sopralluoghi'))
+const MieiTurni = lazy(() => import('./pages/MieiTurni'))
+const Notifiche = lazy(() => import('./pages/Notifiche'))
+const Rimborsi = lazy(() => import('./pages/Rimborsi'))
+const Profilo = lazy(() => import('./pages/Profilo'))
+const Impostazioni = lazy(() => import('./pages/admin/Impostazioni'))
+const Utenti = lazy(() => import('./pages/admin/Utenti'))
+const Fatture = lazy(() => import('./pages/fatture/Fatture'))
+const FatturaDettaglio = lazy(() => import('./pages/fatture/FatturaDettaglio'))
+const ModuloFattura = lazy(() => import('./pages/fatture/ModuloFattura'))
 
 // L'editor 3D (three.js) si scarica solo quando serve
 const Allestimento3D = lazy(() => import('./pages/sopralluoghi/Allestimento3D'))
@@ -106,10 +117,10 @@ export default function App() {
       <BrowserRouter basename={import.meta.env.BASE_URL}>
         <Routes>
           <Route path="/login" element={<SoloOspite><Login /></SoloOspite>} />
-          <Route path="/recupera-password" element={<SoloOspite><RecuperaPassword /></SoloOspite>} />
-          <Route path="/registrati" element={<SoloOspite><Registrati /></SoloOspite>} />
-          <Route path="/reimposta-password" element={<ReimpostaPassword />} />
-          <Route path="/benvenuto" element={<Benvenuto />} />
+          <Route path="/recupera-password" element={<SoloOspite><Suspense fallback={<Caricamento />}><RecuperaPassword /></Suspense></SoloOspite>} />
+          <Route path="/registrati" element={<SoloOspite><Suspense fallback={<Caricamento />}><Registrati /></Suspense></SoloOspite>} />
+          <Route path="/reimposta-password" element={<Suspense fallback={<Caricamento />}><ReimpostaPassword /></Suspense>} />
+          <Route path="/benvenuto" element={<Suspense fallback={<Caricamento />}><Benvenuto /></Suspense>} />
 
           <Route
             path="/sopralluoghi/:id/allestimento"
