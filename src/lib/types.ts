@@ -1,6 +1,6 @@
 export type Ruolo = 'collaboratore' | 'responsabile' | 'admin'
 export type StatoEvento = 'pianificato' | 'concluso' | 'annullato'
-export type StatoTurno = 'proposto' | 'confermato' | 'rifiutato' | 'completato' | 'annullato'
+export type StatoTurno = 'proposto' | 'confermato' | 'rifiutato' | 'completato' | 'annullato' | 'scaduto' | 'in_attesa'
 
 export interface Profilo {
   id: string
@@ -72,6 +72,50 @@ export interface Turno {
   ore_straordinarie: number
   compenso_lordo: number | null
   note: string | null
+  risposto_il?: string | null
+  fabbisogno_id?: string | null
+  campagna_id?: string | null
+  ondata?: number | null
+  /** entro quando rispondere a un invito (inviti a ondate) */
+  scade_il?: string | null
+}
+
+/** Quante persone servono per mansione e fascia oraria */
+export interface Fabbisogno {
+  id: string
+  evento_id: string
+  mansione: string
+  quantita_richiesta: number
+  ora_inizio: string
+  ora_fine: string
+  tariffa_proposta: number | null
+  note: string | null
+}
+
+export type StatoCampagna = 'attiva' | 'completata' | 'esaurita' | 'chiusa'
+
+export interface CoperturaFabbisogno {
+  fabbisogno_id: string
+  evento_id: string
+  mansione: string
+  ora_inizio: string
+  ora_fine: string
+  richiesti: number
+  confermati: number
+  in_attesa_risposta: number
+  lista_attesa: number
+  rifiutati_scaduti: number
+  scoperti: number
+  prossima_scadenza: string | null
+  campagna_id: string | null
+  campagna_stato: StatoCampagna | null
+  campagna_ondata: number | null
+}
+
+export interface GruppoPersonale {
+  id: string
+  nome: string
+  descrizione: string | null
 }
 
 export interface Impostazioni {

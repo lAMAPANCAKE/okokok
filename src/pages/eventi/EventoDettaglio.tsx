@@ -1,11 +1,13 @@
 import { useMemo, useState, type FormEvent } from 'react'
 import { Link, useParams } from 'react-router-dom'
 import { Tessera } from '../../components/aree'
+import { CoperturaEvento } from '../../components/CoperturaEvento'
 import { FotoProfilo } from '../../components/ModuloProfilo'
 import { Avviso, BadgeEvento, BadgeTurno, Bottone, Campo, Caricamento, Input, Intestazione, Scheda, Select, Vuoto } from '../../components/ui'
 import { durataOre, formatData, formatEuro, formatOra, formatOre, intervalloOre, nomeCompleto } from '../../lib/format'
 import { messaggioErrore, supabase } from '../../lib/supabase'
-import { COMPETENZE, type Copertura, type Evento, type MediaValutazioni, type Profilo, type ReportEvento, type Turno, type Valutazione } from '../../lib/types'
+import { MANSIONI } from '../../lib/personale'
+import { COMPETENZE, type Copertura, type Evento, type Fabbisogno, type MediaValutazioni, type Profilo, type ReportEvento, type Turno, type Valutazione } from '../../lib/types'
 import { EconomiaEvento } from '../Report'
 import { ValutazioniEvento } from './ValutazioniEvento'
 import { oppureErrore, useDati } from '../../lib/useDati'
@@ -27,6 +29,7 @@ interface DatiEvento {
   sala3d: string | null
   haOrdine: boolean
   carico: { caricate: number; totale: number } | null
+  fabbisogni: Fabbisogno[]
 }
 
 export default function EventoDettaglio() {
@@ -37,7 +40,7 @@ export default function EventoDettaglio() {
 
   const { dati, errore: erroreCaricamento, caricamento, ricarica } = useDati<DatiEvento>(async () => {
     const evento = oppureErrore(await supabase.from('eventi').select('*').eq('id', id).single()) as Evento
-    const [cop, turni, roster, altri, indisponibili, medie, valutazioni, report, sopralluogo, ordine, carico] = await Promise.all([
+    const [cop, turni, roster, altri, indisponibili, medie, valutazioni, report, sopralluogo, ordine, carico, fabbisogni] = await Promise.all([
       supabase.from('eventi_copertura').select('*').eq('evento_id', id).maybeSingle(),
       supabase.from('turni').select('*').eq('evento_id', id).order('ora_inizio'),
       supabase.from('profiles').select('*').eq('attivo', true).order('cognome').order('nome'),
@@ -49,6 +52,7 @@ export default function EventoDettaglio() {
       supabase.from('sopralluoghi').select('id').eq('evento_id', id).not('allestimento', 'is', null).limit(1),
       supabase.from('ordini_servizio').select('evento_id', { count: 'exact', head: true }).eq('evento_id', id),
       supabase.from('liste_carico').select('voci').eq('evento_id', id).maybeSingle(),
+      supabase.from('fabbisogno_personale').select('*').eq('evento_id', id).order('ora_inizio'),
     ])
     const voci = ((oppureErrore(carico) as { voci: { caricato: boolean }[] } | null)?.voci ?? [])
     if (ordine.error) throw ordine.error
@@ -65,6 +69,7 @@ export default function EventoDettaglio() {
       sala3d: (oppureErrore(sopralluogo) as { id: string }[])[0]?.id ?? null,
       haOrdine: (ordine.count ?? 0) > 0,
       carico: voci.length ? { caricate: voci.filter((v) => v.caricato).length, totale: voci.length } : null,
+      fabbisogni: oppureErrore(fabbisogni) as Fabbisogno[],
     }
   }, [id])
 
@@ -126,6 +131,8 @@ export default function EventoDettaglio() {
 
       {errore && <div className="mb-4"><Avviso>{errore}</Avviso></div>}
 
+      <CoperturaEvento evento={evento} onCambiato={() => void ricarica()} />
+
       <div className="mb-3 flex items-center justify-between">
         <h2 className="text-lg font-semibold">Turni ({turni.length})</h2>
         {evento.stato === 'pianificato' && !assegna && (
@@ -139,10 +146,11 @@ export default function EventoDettaglio() {
         <ModuloAssegnazione
           evento={evento}
           roster={dati.roster}
-          giaAssegnati={new Set(turni.filter((t) => t.stato !== 'rifiutato' && t.stato !== 'annullato').map((t) => t.collaboratore_id))}
+          giaAssegnati={new Set(turni.filter((t) => !['rifiutato', 'annullato', 'scaduto'].includes(t.stato)).map((t) => t.collaboratore_id))}
           impegnati={dati.impegnati}
           indisponibili={dati.indisponibili}
           medie={dati.medie}
+          fabbisogni={dati.fabbisogni}
           onChiudi={() => setAssegna(false)}
           onSalvato={async () => {
             setAssegna(false)
@@ -199,8 +207,8 @@ export default function EventoDettaglio() {
                         {t.stato === 'completato' ? 'Correggi ore' : 'Registra ore'}
                       </Bottone>
                     )}
-                    {t.stato === 'rifiutato' && (
-                      <Bottone variante="fantasma" className="min-h-10 text-sm" onClick={() => void aggiornaTurno(t.id, { stato: 'proposto', motivo_rifiuto: null })}>
+                    {(t.stato === 'rifiutato' || t.stato === 'scaduto') && (
+                      <Bottone variante="fantasma" className="min-h-10 text-sm" onClick={() => void aggiornaTurno(t.id, { stato: 'proposto', motivo_rifiuto: null, scade_il: null })}>
                         Riproponi
                       </Bottone>
                     )}
@@ -254,6 +262,7 @@ function ModuloAssegnazione({
   impegnati,
   indisponibili,
   medie,
+  fabbisogni,
   onChiudi,
   onSalvato,
 }: {
@@ -263,6 +272,7 @@ function ModuloAssegnazione({
   impegnati: Set<string>
   indisponibili: Map<string, string | null>
   medie: Map<string, MediaValutazioni>
+  fabbisogni: Fabbisogno[]
   onChiudi: () => void
   onSalvato: () => Promise<void>
 }) {
@@ -272,8 +282,20 @@ function ModuloAssegnazione({
   const [inizio, setInizio] = useState(formatOra(evento.ora_inizio) || '')
   const [fine, setFine] = useState(formatOra(evento.ora_fine) || '')
   const [tariffa, setTariffa] = useState('')
+  const [fabbisognoId, setFabbisognoId] = useState('')
   const [errore, setErrore] = useState('')
   const [invio, setInvio] = useState(false)
+
+  // Scegliere la mansione dal fabbisogno precompila orari e tariffa e fa contare il turno nella copertura
+  function scegliFabbisogno(idScelto: string) {
+    setFabbisognoId(idScelto)
+    const f = fabbisogni.find((x) => x.id === idScelto)
+    if (!f) return
+    setMansione(f.mansione)
+    setInizio(formatOra(f.ora_inizio))
+    setFine(formatOra(f.ora_fine))
+    if (f.tariffa_proposta !== null) setTariffa(String(f.tariffa_proposta))
+  }
 
   const [mostraIndisponibili, setMostraIndisponibili] = useState(false)
   // Prima i disponibili, poi i migliori per valutazione media
@@ -286,7 +308,8 @@ function ModuloAssegnazione({
   function scegli(idScelto: string) {
     setCollaboratoreId(idScelto)
     const p = roster.find((x) => x.id === idScelto)
-    if (p) setTariffa(String(p.tariffa_oraria))
+    const f = fabbisogni.find((x) => x.id === fabbisognoId)
+    if (p && f?.tariffa_proposta == null) setTariffa(String(p.tariffa_oraria))
   }
 
   async function salva(e: FormEvent) {
@@ -303,6 +326,7 @@ function ModuloAssegnazione({
       ora_fine: fine,
       mansione: mansione.trim(),
       tariffa_oraria: Number(tariffa) || 0,
+      fabbisogno_id: fabbisognoId || null,
     })
     setInvio(false)
     if (error) return setErrore(messaggioErrore(error))
@@ -355,10 +379,18 @@ function ModuloAssegnazione({
           </Avviso>
         )}
         {collaboratoreId && impegnati.has(collaboratoreId) && <Avviso tipo="info">Questa persona ha già un turno in un altro evento in questa data.</Avviso>}
+        {fabbisogni.length > 0 && (
+          <Campo etichetta="Per la mansione" aiuto="Così il turno conta nella copertura">
+            <Select value={fabbisognoId} onChange={(e) => scegliFabbisogno(e.target.value)}>
+              <option value="">Fuori dal fabbisogno</option>
+              {fabbisogni.map((f) => <option key={f.id} value={f.id}>{f.mansione} · {formatOra(f.ora_inizio)}–{formatOra(f.ora_fine)}</option>)}
+            </Select>
+          </Campo>
+        )}
         <Campo etichetta="Mansione">
-          <Input required list="mansioni" value={mansione} onChange={(e) => setMansione(e.target.value)} placeholder="es. cameriere di sala" />
+          <Input required list="mansioni" value={mansione} onChange={(e) => { setMansione(e.target.value); setFabbisognoId('') }} placeholder="es. cameriere di sala" />
           <datalist id="mansioni">
-            {['cameriere di sala', 'bartender', 'hostess', 'capo sala', 'guardaroba', 'runner'].map((m) => (
+            {MANSIONI.map((m) => (
               <option key={m} value={m} />
             ))}
           </datalist>
