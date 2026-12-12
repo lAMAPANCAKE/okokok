@@ -248,14 +248,22 @@ Il riquadro d’area è il componente che definisce l’app: tovaglia, cucitura,
 
 ### Do:
 - **Do** usare il bordeaux (#7A1F33) per un solo pulsante principale per schermata.
-- **Do** separare le schede con la cucitura (#E8E2DA) su fondo lino (#FAF8F5), senza ombre.
+- **Do** separare le schede con la cucitura (#E8E2DA) su fondo lino (#FAF8F5); l’ombra compare solo quando una scheda si solleva sotto il puntatore.
 - **Do** accompagnare ogni colore di stato con la sua parola.
 - **Do** tenere le aree da toccare a 44 px anche per link e icone.
 - **Do** usare cifre tabulari per euro, ore e conteggi.
 
 ### Don't:
-- **Don't** usare gradienti viola/indaco, testo sfumato o vetro smerigliato decorativo.
+- **Don't** usare gradienti viola/indaco o testo sfumato. Il vetro smerigliato va solo sulle superfici sospese sopra contenuto o sala 3D: barra inferiore, barra superiore, menu laterale, fogli e modulo di accesso.
 - **Don't** usare emoji come icone nell’interfaccia (📍, 🍽️, 🍸): servono icone disegnate.
 - **Don't** mettere bordi colorati laterali su schede, avvisi o righe di elenco.
 - **Don't** scendere sotto i 12 px di testo.
-- **Don't** mettere etichette in maiuscoletto sopra i titoli di pagina: il titolo basta.
+- **Don't** mettere etichette in maiuscoletto sopra i titoli di pagina: il titolo basta. Eccezione: le aperture con la sala 3D (accesso e banda della Home), dove l’etichetta porta data o contesto.
+
+## Sala 3D e profondità
+
+- **Apertura con la sala 3D** (accesso e banda della Home): tavoli rotondi, imperiale, lanterne e piante disegnati con gli stessi arredi dell’editor (`src/lib/vetrina3d.ts`). L’interruttore Pranzo / Cena fa affondare la sala nella nebbia, cambia la luce mentre è nascosta e la fa riemergere, guidato da un solo orologio. Il testo segue la luce con `--k` (0 pranzo, 1 cena) e `color-mix()`.
+- **Accento serif**: Instrument Serif in corsivo, solo per una o due parole del titolo di un’apertura. Il resto resta in Plus Jakarta Sans.
+- **Profondità sulle schede**: le schede-link (`data-inclina`) si inclinano di massimo 6° verso il puntatore, con un riflesso morbido. Sul telefono si abbassano sotto il dito. Con “meno movimento” restano ferme.
+- **Entrate**: gli elementi salgono passando da sfocati a nitidi (blur-rise); il cambio di schermata arriva con una leggera inclinazione in prospettiva.
+- **Prestazioni**: la sala 3D si scarica a parte (lazy) dopo la pagina, si ferma quando non è visibile, nella Home gira a 30 fotogrammi al secondo con meno pixel, e con “meno movimento” mostra un’immagine ferma.

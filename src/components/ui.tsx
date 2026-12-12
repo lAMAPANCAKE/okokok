@@ -63,7 +63,7 @@ export function Scheda({ children, className = '' }: { children: ReactNode; clas
 
 export function SchedaLink({ to, children }: { to: string; children: ReactNode }) {
   return (
-    <Link to={to} className="block rounded-2xl bg-white p-4 ring-1 ring-slate-200 transition-colors hover:ring-slate-300 active:bg-slate-50">
+    <Link to={to} data-inclina className="relative block rounded-2xl bg-white p-4 ring-1 ring-slate-200 transition-colors hover:ring-slate-300 active:bg-slate-50">
       {children}
     </Link>
   )

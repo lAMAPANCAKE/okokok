@@ -32,6 +32,7 @@ export function Tessera({ to, icona, colore, etichetta, descrizione, badge, alle
   return (
     <Link
       to={to}
+      data-inclina
       className="group relative flex min-h-24 flex-col justify-between gap-3 rounded-2xl bg-white p-3 ring-1 ring-slate-200 transition-colors hover:ring-slate-300 active:bg-slate-50"
     >
       <div className="flex items-start justify-between gap-2">

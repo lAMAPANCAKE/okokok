@@ -1,5 +1,6 @@
 @import 'tailwindcss';
 @import '@fontsource-variable/plus-jakarta-sans';
+@import '@fontsource/instrument-serif/latin-400-italic.css';
 
 /*
  * Stile "La sala apparecchiata" (vedi DESIGN.md): fondo lino, schede bianche,
@@ -8,6 +9,8 @@
  */
 @theme {
   --font-sans: 'Plus Jakarta Sans Variable', ui-sans-serif, system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;
+  /* Solo per le parole d'accento in corsivo (titoli delle aperture) */
+  --font-serif: 'Instrument Serif', ui-serif, Georgia, serif;
 
   /* Neutri caldi: lino, cuciture, inchiostro */
   --color-slate-50: #faf8f5;
@@ -68,4 +71,90 @@ input,
 select,
 textarea {
   font-size: 16px; /* evita lo zoom automatico su iOS */
+}
+
+/*
+ * Aperture con la sala 3D (accesso): i colori seguono la luce della sala.
+ * --k va da 0 (pranzo, sala chiara) a 1 (cena, sala scura) e lo aggiorna la scena stessa.
+ */
+.vetrina {
+  --k: 0;
+  background: color-mix(in oklab, #efe6da calc((1 - var(--k)) * 100%), #1c1311);
+}
+.vetrina-sfondo {
+  /* Si vede finché three.js non è pronto, o se il dispositivo non ha WebGL */
+  background:
+    radial-gradient(120% 80% at 70% 30%, color-mix(in oklab, #fff8ef calc((1 - var(--k)) * 100%), #4a2a24) 0%, transparent 60%),
+    color-mix(in oklab, #efe6da calc((1 - var(--k)) * 100%), #1c1311);
+}
+.vetrina-velo {
+  /* Protegge il testo senza spegnere la sala: in alto sul telefono, a sinistra sugli schermi larghi */
+  background: linear-gradient(180deg,
+    color-mix(in oklab, #f6efe6 calc((1 - var(--k)) * 100%), #120c0b) 0%,
+    color-mix(in oklab, rgb(246 239 230 / 0.55) calc((1 - var(--k)) * 100%), rgb(18 12 11 / 0.6)) 38%,
+    transparent 62%);
+}
+@media (min-width: 768px) {
+  .vetrina-velo {
+    background: linear-gradient(90deg,
+      color-mix(in oklab, rgb(246 239 230 / 0.92) calc((1 - var(--k)) * 100%), rgb(18 12 11 / 0.85)) 0%,
+      color-mix(in oklab, rgb(246 239 230 / 0.45) calc((1 - var(--k)) * 100%), rgb(18 12 11 / 0.35)) 45%,
+      transparent 70%);
+  }
+}
+.vetrina-testo {
+  color: color-mix(in oklab, #1f1a17 calc((1 - var(--k)) * 100%), #fbf4ef);
+}
+.vetrina-tenue {
+  color: color-mix(in oklab, #5f5650 calc((1 - var(--k)) * 100%), #d9c8bd);
+}
+
+/* Fondo dell'app: lino con due aloni caldi fermi, così vetro e schede hanno profondità */
+body {
+  background:
+    radial-gradient(60rem 40rem at 100% -10%, rgb(160 52 77 / 0.07), transparent 60%),
+    radial-gradient(50rem 36rem at -10% 110%, rgb(200 162 79 / 0.08), transparent 60%),
+    var(--color-slate-50);
+  background-attachment: fixed;
+}
+
+/* Barra di navigazione sospesa sopra la "home bar" degli iPhone */
+.barra-vetro {
+  bottom: calc(env(safe-area-inset-bottom) + 0.6rem);
+}
+
+/* Schede con profondità: inclinazione verso il puntatore (vedi useInclinazione) e riflesso */
+[data-inclina] {
+  transform: perspective(900px) rotateX(var(--rx, 0deg)) rotateY(var(--ry, 0deg));
+  transition: transform 0.45s cubic-bezier(0.2, 0.7, 0.2, 1), box-shadow 0.45s, background-color 0.15s;
+}
+[data-inclina][data-inclinata] {
+  transition: transform 0.12s ease-out, box-shadow 0.3s, background-color 0.15s;
+  box-shadow: 0 14px 30px -12px rgb(31 26 23 / 0.22);
+}
+[data-inclina]::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  pointer-events: none;
+  opacity: 0;
+  transition: opacity 0.3s;
+  background: radial-gradient(18rem circle at var(--mx, 50%) var(--my, 50%), rgb(255 255 255 / 0.55), transparent 45%);
+  mix-blend-mode: soft-light;
+}
+[data-inclina][data-inclinata]::after {
+  opacity: 1;
+}
+/* Sul telefono: la scheda si abbassa sotto il dito */
+[data-inclina]:active {
+  transform: perspective(900px) translateZ(-18px);
+  transition-duration: 0.08s;
+}
+@media (prefers-reduced-motion: reduce) {
+  [data-inclina],
+  [data-inclina]:active {
+    transform: none;
+    transition: background-color 0.15s;
+  }
 }

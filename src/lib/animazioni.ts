@@ -1,5 +1,5 @@
 // Animazioni dell'interfaccia (GSAP): brevi, e spente per chi ha chiesto meno movimento.
-import { useRef, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import gsap from 'gsap'
 import { useGSAP } from '@gsap/react'
 
@@ -16,7 +16,8 @@ export function useEntrata<T extends HTMLElement>(pronto = true, selettore?: str
   const ref = useRef<T>(null)
   useGSAP(() => {
     if (!pronto || !ref.current || menoMovimento()) return
-    gsap.from(selettore ? ref.current.querySelectorAll(selettore) : ref.current.children, { opacity: 0, y: 14, duration: 0.4, ease: 'power2.out', stagger: { amount: 0.35 }, clearProps: 'opacity,transform' })
+    // Entrata "blur-rise": ogni elemento sale e passa da sfocato a nitido
+    gsap.from(selettore ? ref.current.querySelectorAll(selettore) : ref.current.children, { opacity: 0, y: 16, filter: 'blur(6px)', duration: 0.5, ease: 'power3.out', stagger: { amount: 0.35 }, clearProps: 'opacity,transform,filter' })
   }, { dependencies: [pronto], scope: ref })
   return ref
 }
@@ -64,7 +65,8 @@ export function useCambioPagina<T extends HTMLElement>(chiave: string) {
   useGSAP(() => {
     if (prima.current === chiave || !ref.current || menoMovimento()) return
     prima.current = chiave
-    gsap.fromTo(ref.current, { opacity: 0, y: 10 }, { opacity: 1, y: 0, duration: 0.22, ease: 'power2.out', clearProps: 'opacity,transform' })
+    // La nuova schermata arriva leggermente inclinata, come una scheda che si appoggia sul tavolo
+    gsap.fromTo(ref.current, { opacity: 0, y: 12, rotateX: -5, transformPerspective: 1200, transformOrigin: '50% 0%' }, { opacity: 1, y: 0, rotateX: 0, duration: 0.32, ease: 'power3.out', clearProps: 'opacity,transform' })
   }, { dependencies: [chiave] })
   return ref
 }
@@ -101,4 +103,45 @@ export function useConteggio(valore: number, scrivi: (n: number) => string, daZe
     gsap.to(corrente.current, { n: valore, duration: 0.6, ease: 'power2.out', overwrite: true, onUpdate: () => (el.textContent = scrivi(corrente.current.n)) })
   }, { dependencies: [valore] })
   return { ref, iniziale }
+}
+
+/**
+ * Profondità 3D sulle schede con `data-inclina`: col mouse (o la penna) la scheda si inclina
+ * verso il puntatore e un riflesso la segue. Un solo ascoltatore per tutta l'app.
+ * Sui touch e con "meno movimento" resta spento: lì basta la pressione (vedi index.css).
+ */
+export function useInclinazione() {
+  useEffect(() => {
+    if (menoMovimento() || !window.matchMedia('(hover: hover) and (pointer: fine)').matches) return
+    let attiva: HTMLElement | null = null
+    const lascia = () => {
+      if (!attiva) return
+      attiva.style.removeProperty('--rx')
+      attiva.style.removeProperty('--ry')
+      attiva.removeAttribute('data-inclinata')
+      attiva = null
+    }
+    const muovi = (e: PointerEvent) => {
+      const el = (e.target as Element | null)?.closest?.('[data-inclina]') as HTMLElement | null
+      if (el !== attiva) lascia()
+      if (!el) return
+      attiva = el
+      const r = el.getBoundingClientRect()
+      const x = (e.clientX - r.left) / r.width, y = (e.clientY - r.top) / r.height
+      // Massimo 6 gradi: si sente la profondità senza che il testo diventi difficile da leggere
+      el.style.setProperty('--rx', `${((0.5 - y) * 6).toFixed(2)}deg`)
+      el.style.setProperty('--ry', `${((x - 0.5) * 6).toFixed(2)}deg`)
+      el.style.setProperty('--mx', `${(x * 100).toFixed(1)}%`)
+      el.style.setProperty('--my', `${(y * 100).toFixed(1)}%`)
+      el.setAttribute('data-inclinata', '')
+    }
+    document.addEventListener('pointermove', muovi, { passive: true })
+    document.addEventListener('pointerleave', lascia)
+    window.addEventListener('blur', lascia)
+    return () => {
+      document.removeEventListener('pointermove', muovi)
+      document.removeEventListener('pointerleave', lascia)
+      window.removeEventListener('blur', lascia)
+    }
+  }, [])
 }

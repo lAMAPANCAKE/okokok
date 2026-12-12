@@ -1,3 +1,4 @@
+import { lazy, Suspense } from 'react'
 import { Link } from 'react-router-dom'
 import { useAuth, usePermessi } from '../auth/AuthProvider'
 import { Tessera } from '../components/aree'
@@ -12,6 +13,9 @@ import { oppureErrore, useDati } from '../lib/useDati'
 import { IndicatoreCopertura } from './eventi/Eventi'
 import { SchedaTurno, type TurnoConEvento } from './MieiTurni'
 
+// La sala 3D si scarica dopo il resto della Home: three.js non pesa sul primo caricamento
+const Vetrina3D = lazy(() => import('../components/Vetrina3D'))
+
 const SOTTO_I_RIQUADRI = ':scope > :not([aria-label="Accesso rapido"])'
 
 function saluto() {
@@ -22,12 +26,26 @@ function saluto() {
 export default function Dashboard() {
   const { profilo } = useAuth()
   const { isStaff } = usePermessi()
+  const sera = new Date().getHours() >= 17 || new Date().getHours() < 6
   return (
     <>
-      <h1 className="mb-1 text-2xl font-semibold tracking-tight">
-        {saluto()}, {profilo?.nome || 'benvenuto'}
-      </h1>
-      <p className="mb-5 text-sm text-slate-500 capitalize">{formatData(oggiIso(), { weekday: 'long', day: 'numeric', month: 'long' })}</p>
+      {/* Apertura: la sala in 3D con la luce dell'ora (pranzo o cena) e il saluto sopra */}
+      <section className={`relative isolate mb-5 overflow-hidden rounded-3xl ring-1 ring-slate-900/5 ${sera ? 'bg-[#1c1311]' : 'bg-[#efe6da]'}`}>
+        <div className="absolute inset-0 -z-10">
+          <Suspense fallback={null}>
+            <Vetrina3D luce={sera ? 'cena' : 'pranzo'} compatta />
+          </Suspense>
+          <div className={`absolute inset-0 ${sera ? 'bg-gradient-to-r from-[#120c0b]/85 via-[#120c0b]/45 to-transparent' : 'bg-gradient-to-r from-[#f6efe6]/90 via-[#f6efe6]/50 to-transparent'}`} />
+        </div>
+        <div className={`flex min-h-40 flex-col justify-end p-5 md:min-h-52 md:p-7 ${sera ? 'text-[#fbf4ef]' : 'text-slate-900'}`}>
+          <p className={`text-xs font-semibold tracking-[0.16em] uppercase ${sera ? 'text-[#d9c8bd]' : 'text-slate-600'}`}>
+            {formatData(oggiIso(), { weekday: 'long', day: 'numeric', month: 'long' })}
+          </p>
+          <h1 className="mt-1.5 text-[1.9rem] leading-[1.05] font-semibold tracking-[-0.02em] md:text-4xl">
+            {saluto()}, <span className="font-serif font-normal italic">{profilo?.nome || 'benvenuto'}</span>
+          </h1>
+        </div>
+      </section>
       {isStaff ? <DashboardStaff /> : <DashboardCollaboratore />}
     </>
   )
