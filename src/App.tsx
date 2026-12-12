@@ -54,6 +54,8 @@ const ModuloFattura = lazy(() => import('./pages/fatture/ModuloFattura'))
 
 // L'editor 3D (three.js) si scarica solo quando serve
 const Allestimento3D = lazy(() => import('./pages/sopralluoghi/Allestimento3D'))
+// L'import Excel (ExcelJS) si scarica solo quando serve
+const Importa = lazy(() => import('./pages/Importa'))
 
 function Protetta({ children }: { children: ReactNode }) {
   const { session, profilo, caricamento, recuperoPassword, esci } = useAuth()
@@ -163,6 +165,7 @@ export default function App() {
             <Route path="sopralluoghi/:id/zone/:zonaId" element={<SoloStaff><ZonaDettaglio /></SoloStaff>} />
 
             <Route path="admin/utenti" element={<SoloAdmin><Utenti /></SoloAdmin>} />
+            <Route path="importa" element={<SoloStaff><Suspense fallback={<Caricamento />}><Importa /></Suspense></SoloStaff>} />
             <Route path="admin/impostazioni" element={<SoloAdmin><Impostazioni /></SoloAdmin>} />
             <Route path="fatture" element={<SoloAdmin><Fatture /></SoloAdmin>} />
             <Route path="fatture/nuova" element={<SoloAdmin><ModuloFattura /></SoloAdmin>} />

@@ -364,6 +364,20 @@ await come(A, `update fatture set annullata = true where id = '${fs}'`)
 await deveFallire(A, `insert into incassi (fattura_id, importo) values ('${fs}', 10)`, 'incasso su fattura annullata')
 ;(await come(A, `select count(*)::int n from audit_log where tabella in ('fatture', 'incassi')`)).rows[0].n >= 5 ? pass('fatture e incassi nel registro modifiche') : fail('audit fatture')
 
+console.log('\nImport Excel (inviti con dati anagrafici, aziende):')
+await come(A, `insert into inviti (email, nome, cognome, telefono, competenze, ruolo, tariffa_oraria) values ('importato@x.it', 'Mario', 'Rossi', '3331234567', array['cameriere','bartender'], 'collaboratore', 15)`)
+pass('admin crea un invito con dati anagrafici (import roster)')
+await deveFallire(R, `insert into inviti (email) values ('altro@x.it')`, 'il responsabile crea un invito')
+await deveFallire(A, `insert into inviti (email) values ('IMPORTATO@x.it')`, 'invito duplicato per la stessa email')
+const idImportato = (await come(null, `insert into auth.users (email) values ('importato@x.it') returning id`)).rows[0].id
+const pImp = (await come(null, `select nome, cognome, telefono, competenze, tariffa_oraria::float t, attivo from profiles where id = '${idImportato}'`)).rows[0]
+pImp.nome === 'Mario' && pImp.cognome === 'Rossi' && pImp.telefono === '3331234567' && pImp.competenze.join(',') === 'cameriere,bartender' && pImp.t === 15 && pImp.attivo
+  ? pass('alla registrazione il profilo eredita nome, telefono, competenze e tariffa dall’invito')
+  : fail('dati invito non copiati nel profilo ' + JSON.stringify(pImp))
+await deveFallire(C1, `insert into aziende (nome) values ('Azienda del collaboratore')`, 'il collaboratore crea un’azienda')
+const azImp = (await come(R, `insert into aziende (nome, email, partita_iva) values ('Azienda Importata', 'info@importata.it', '01234567890') returning id`)).rows[0]
+azImp.id ? pass('il responsabile importa un’azienda nel CRM') : fail('import azienda da responsabile')
+
 console.log('\nScript DEMO commerciale:')
 try {
   const seed = readFileSync(join(dir, '..', 'seed-demo-fase3.sql'), 'utf8')
