@@ -30,7 +30,7 @@ export default function Sopralluoghi() {
       <SchedeCommerciale />
       <Intestazione
         titolo="Sopralluoghi"
-        azione={<Link to="/sopralluoghi/nuovo" className="inline-flex min-h-11 items-center rounded-lg bg-brand-600 px-3.5 text-sm font-medium text-white transition-colors hover:bg-brand-700 md:min-h-9">+ Nuovo</Link>}
+        azione={<Link to="/sopralluoghi/nuovo" className="inline-flex min-h-11 items-center premibile rounded-full bg-brand-600 px-4 text-[15px] font-medium text-white hover:bg-brand-700 md:min-h-10">+ Nuovo</Link>}
       />
       {errore && <Avviso>{errore}</Avviso>}
       {caricamento || !dati ? (

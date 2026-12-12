@@ -101,9 +101,9 @@ export default function Report() {
   return (
     <>
       <Intestazione titolo="Report margini" sottotitolo="Ricavi dai preventivi accettati, costi reali da ore e rimborsi" />
-      <div className="mb-4 grid grid-cols-3 rounded-xl bg-slate-200/70 p-1 text-sm font-medium" role="tablist">
+      <div className="mb-4 grid grid-cols-3 rounded-[10px] bg-slate-200/80 p-0.5 text-[13px] font-semibold" role="tablist">
         {PERIODI.map((p) => (
-          <button key={p.id} role="tab" aria-selected={periodo === p.id} onClick={() => setPeriodo(p.id)} className={`min-h-10 rounded-lg ${periodo === p.id ? 'bg-white shadow-sm' : 'text-slate-600'}`}>
+          <button key={p.id} role="tab" aria-selected={periodo === p.id} onClick={() => setPeriodo(p.id)} className={`min-h-9 rounded-[8px] ${periodo === p.id ? 'bg-white shadow-md' : 'text-slate-700'}`}>
             {p.etichetta}
           </button>
         ))}

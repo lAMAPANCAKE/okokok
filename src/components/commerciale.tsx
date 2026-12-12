@@ -9,9 +9,9 @@ export function SchedeCommerciale() {
     { to: '/sopralluoghi', etichetta: 'Sopralluoghi' },
   ]
   return (
-    <nav className="mb-4 grid grid-cols-3 rounded-xl bg-slate-200/70 p-1 text-sm font-medium" aria-label="Area commerciale">
+    <nav className="mb-4 grid grid-cols-3 rounded-[10px] bg-slate-200/80 p-0.5 text-[13px] font-semibold" aria-label="Area commerciale">
       {voci.map((v) => (
-        <NavLink key={v.to} to={v.to} className={({ isActive }) => `flex min-h-10 items-center justify-center rounded-lg ${isActive ? 'bg-white shadow-sm' : 'text-slate-600'}`}>
+        <NavLink key={v.to} to={v.to} className={({ isActive }) => `flex min-h-9 items-center justify-center rounded-[8px] ${isActive ? 'bg-white shadow-md' : 'text-slate-700'}`}>
           {v.etichetta}
         </NavLink>
       ))}

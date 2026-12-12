@@ -37,7 +37,7 @@ export default function RecuperaPassword() {
           </Bottone>
         </form>
       )}
-      <Link to="/login" className="mt-6 block text-center text-sm text-slate-600 hover:underline">
+      <Link to="/login" className="mt-6 block text-center text-[15px] text-brand-600 hover:underline">
         Torna all’accesso
       </Link>
     </GuscioAuth>

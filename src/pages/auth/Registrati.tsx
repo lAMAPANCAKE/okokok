@@ -38,7 +38,7 @@ export default function Registrati() {
           <Avviso tipo="info">
             Ti abbiamo inviato un link a {email.trim()} per confermare l’indirizzo. Dopo la conferma l’amministrazione dovrà attivare il tuo account.
           </Avviso>
-          <Link to="/login" className="block text-center text-sm text-slate-600 underline-offset-2 hover:underline">
+          <Link to="/login" className="block text-center text-[15px] text-brand-600 hover:underline">
             Torna all’accesso
           </Link>
         </div>
@@ -57,7 +57,7 @@ export default function Registrati() {
         <Bottone type="submit" caricamento={invio} className="w-full">
           Crea account
         </Bottone>
-        <Link to="/login" className="block text-center text-sm text-slate-600 underline-offset-2 hover:underline">
+        <Link to="/login" className="block text-center text-[15px] text-brand-600 hover:underline">
           Hai già un account? Accedi
         </Link>
       </form>
