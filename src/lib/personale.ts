@@ -59,3 +59,6 @@ export function calcolaPersonale(d: DatiPersonale, r: RegolePersonale = REGOLE_P
   if (conta('sbarazzo') > 0 && c > 0) righe.push({ ruolo: 'Addetti sbarazzo', quantita: Math.max(1, Math.ceil(c / 80)), ore: 6, motivo: '1 ogni 80 coperti' })
   return righe
 }
+
+/** Mansioni proposte nei moduli (si può sempre scriverne un'altra) */
+export const MANSIONI = ['cameriere di sala', 'bartender', 'hostess', 'capo sala', 'guardaroba', 'runner', 'cuoco', 'lavapiatti']

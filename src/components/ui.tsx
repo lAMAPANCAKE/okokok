@@ -133,6 +133,8 @@ const tinteTurno: Record<StatoTurno, string> = {
   rifiutato: 'bg-red-100 text-red-700',
   completato: 'bg-slate-100 text-slate-600',
   annullato: 'bg-slate-100 text-slate-500',
+  scaduto: 'bg-slate-100 text-slate-500',
+  in_attesa: 'bg-sky-100 text-sky-700',
 }
 const etichetteTurno: Record<StatoTurno, string> = {
   proposto: 'Da confermare',
@@ -140,6 +142,8 @@ const etichetteTurno: Record<StatoTurno, string> = {
   rifiutato: 'Rifiutato',
   completato: 'Completato',
   annullato: 'Annullato',
+  scaduto: 'Invito scaduto',
+  in_attesa: 'Lista d’attesa',
 }
 
 /** Etichetta di stato: pillola tinta, come nelle app di Apple */

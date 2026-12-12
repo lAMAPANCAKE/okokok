@@ -441,6 +441,92 @@ console.log('\nLink di accettazione del preventivo:')
   ;(await come(null, `select count(*)::int n from richieste_pagamento where preventivo_id = '${ps}'`)).rows[0].n === 0 ? pass('acconto 0%: nessuna richiesta di pagamento') : fail('acconto 0')
 }
 
+console.log('\nCopertura per mansione e inviti a ondate:')
+{
+  // Altri 5 collaboratori: 3 nel gruppo "fidati", uno indisponibile, uno già impegnato
+  const col = []
+  for (let i = 1; i <= 5; i++) {
+    await come(null, `insert into inviti (email, ruolo, tariffa_oraria) values ('col${i}@x.it', 'collaboratore', 12)`)
+    col.push((await come(null, `insert into auth.users (email) values ('col${i}@x.it') returning id`)).rows[0].id)
+  }
+  // C1 e C2 erano già nell'evento di prova: qui servono liberi, quindi uso un evento in un'altra data
+  const evc = (await come(R, `insert into eventi (nome, data) values ('Gala copertura', current_date + 20) returning id`)).rows[0].id
+  const altro = (await come(R, `insert into eventi (nome, data) values ('Altro evento', current_date + 20) returning id`)).rows[0].id
+  await come(R, `insert into turni (evento_id, collaboratore_id, data, ora_inizio, ora_fine, mansione, tariffa_oraria, stato)
+    values ('${altro}', '${col[4]}', current_date + 20, '20:00', '22:00', 'sala', 12, 'confermato')`)
+  await come(null, `insert into indisponibilita (collaboratore_id, data) values ('${col[3]}', current_date + 20)`)
+  const g = (await come(R, `insert into gruppi_personale (nome) values ('Fidati') returning id`)).rows[0].id
+  await come(R, `insert into gruppi_personale_membri (gruppo_id, collaboratore_id) values ('${g}', '${col[0]}'), ('${g}', '${col[1]}'), ('${g}', '${col[2]}'), ('${g}', '${col[3]}')`)
+  const fs = (await come(R, `insert into fabbisogno_personale (evento_id, mansione, quantita_richiesta, ora_inizio, ora_fine) values ('${evc}', 'sala', 2, '18:00', '01:00') returning id`)).rows[0].id
+  const fb = (await come(R, `insert into fabbisogno_personale (evento_id, mansione, quantita_richiesta, ora_inizio, ora_fine, tariffa_proposta) values ('${evc}', 'bar', 3, '19:00', '23:00', 15) returning id`)).rows[0].id
+  ;(await come(R, `select personale_richiesto from eventi where id = '${evc}'`)).rows[0].personale_richiesto === 5 ? pass('il fabbisogno aggiorna il personale richiesto (2 + 3)') : fail('personale_richiesto')
+  ;(await come(C1, `select count(*)::int n from fabbisogno_personale`)).rows[0].n === 0 ? pass('il collaboratore non vede il fabbisogno') : fail('collaboratore vede fabbisogno')
+  ;(await come(C1, `select count(*)::int n from gruppi_personale_membri`)).rows[0].n === 0 ? pass('il collaboratore non vede i gruppi') : fail('collaboratore vede gruppi')
+  await deveFallire(C1, `select avvia_campagna('${fs}', '[{"gruppo_id": null}]')`, 'il collaboratore avvia gli inviti')
+
+  const camp = (await come(R, `select avvia_campagna('${fs}', '[{"gruppo_id": "${g}"}, {"gruppo_id": null}]', 12) id`)).rows[0].id
+  const invitati = (await come(R, `select collaboratore_id, ondata, scade_il from turni where campagna_id = '${camp}' and stato = 'proposto'`)).rows
+  const idsInv = new Set(invitati.map((r) => r.collaboratore_id))
+  invitati.length === 3 && [col[0], col[1], col[2]].every((c) => idsInv.has(c)) && invitati.every((r) => r.ondata === 1 && r.scade_il)
+    ? pass('ondata 1: invitati i 3 "fidati" disponibili, con scadenza') : fail('ondata 1 ' + JSON.stringify(invitati))
+  !idsInv.has(col[3]) ? pass('mai invitato chi si è segnato indisponibile') : fail('invitato un indisponibile')
+  await deveFallire(R, `select avvia_campagna('${fs}', '[{"gruppo_id": null}]')`, 'seconda campagna sulla stessa mansione')
+
+  const turnoDi = async (c, f) => (await come(null, `select id from turni where collaboratore_id = '${c}' and fabbisogno_id = '${f}'`)).rows[0].id
+  await come(col[0], `select rispondi_turno('${await turnoDi(col[0], fs)}', true)`)
+  await come(col[1], `select rispondi_turno('${await turnoDi(col[1], fs)}', true)`)
+  await come(col[2], `select rispondi_turno('${await turnoDi(col[2], fs)}', true)`)
+  const stati = (await come(null, `select collaboratore_id c, stato from turni where fabbisogno_id = '${fs}'`)).rows
+  const st = Object.fromEntries(stati.map((r) => [r.c, r.stato]))
+  st[col[0]] === 'confermato' && st[col[1]] === 'confermato' && st[col[2]] === 'in_attesa'
+    ? pass('la terza conferma oltre il fabbisogno va in lista d’attesa') : fail('lista attesa ' + JSON.stringify(st))
+  ;(await come(null, `select stato from campagne_invito where id = '${camp}'`)).rows[0].stato === 'completata' ? pass('copertura piena: campagna completata') : fail('campagna non completata')
+  ;(await come(null, `select count(*)::int n from notifiche where chiave like 'completa:${camp}:%'`)).rows[0].n >= 1 ? pass('staff avvisato della copertura completa') : fail('notifica copertura completa')
+  await come(R, `update turni set stato = 'annullato' where id = '${await turnoDi(col[0], fs)}'`)
+  const promosso = (await come(null, `select stato from turni where id = '${await turnoDi(col[2], fs)}'`)).rows[0].stato
+  const notPromo = (await come(null, `select count(*)::int n from notifiche where utente_id = '${col[2]}' and chiave like 'promosso:%'`)).rows[0].n
+  promosso === 'confermato' && notPromo === 1 ? pass('un confermato si ritira: il primo in lista d’attesa viene promosso e avvisato') : fail('promozione ' + promosso)
+
+  // Bar: dei "fidati" è libero solo chi è stato annullato sulla sala (col1); max 1 per ondata
+  const campB = (await come(R, `select avvia_campagna('${fb}', '[{"gruppo_id": "${g}", "max_inviti": 1}, {"gruppo_id": null}]', 1) id`)).rows[0].id
+  const inv1 = (await come(R, `select collaboratore_id c, ondata, tariffa_oraria::float t from turni where campagna_id = '${campB}'`)).rows
+  inv1.length === 1 && inv1[0].c === col[0] && inv1[0].ondata === 1 && inv1[0].t === 15
+    ? pass('ondata 1 limitata a 1 invito; chi era annullato su un’altra mansione torna disponibile; tariffa proposta') : fail('ondata 1 bar ' + JSON.stringify(inv1))
+  await come(null, `update turni set scade_il = now() - interval '1 minute' where campagna_id = '${campB}'`)
+  await come(R, `select avanza_campagne('${evc}')`)
+  const inv2 = (await come(R, `select collaboratore_id c, ondata from turni where campagna_id = '${campB}' and stato = 'proposto'`)).rows
+  const setB = new Set(inv2.map((r) => r.c))
+  setB.has(C1) && setB.has(C2) && !setB.has(col[0]) && inv2.every((r) => r.ondata === 2)
+    ? pass('invito scaduto → parte l’ondata 2 con tutti gli altri disponibili') : fail('ondata 2 ' + JSON.stringify(inv2))
+  !setB.has(col[4]) ? pass('mai invitato chi ha un turno sovrapposto in un altro evento') : fail('invitato un sovrapposto')
+  !setB.has(X) && !setB.has(A) && !setB.has(R) && !setB.has(col[3]) ? pass('mai invitati non attivi, staff o indisponibili') : fail('invitato non attivo/staff')
+  await come(null, `update turni set scade_il = now() - interval '1 minute' where campagna_id = '${campB}' and stato = 'proposto'`)
+  await deveFallire(C1, `select rispondi_turno('${await turnoDi(C1, fb)}', true)`, 'conferma dopo la scadenza dell’invito')
+  await come(R, `select avanza_campagne('${evc}')`)
+  await come(R, `select avanza_campagne('${evc}')`)
+  const dopoScad = (await come(null, `select (select stato from campagne_invito where id = '${campB}') s,
+    (select count(*)::int from turni where campagna_id = '${campB}' and stato = 'scaduto') sc,
+    (select count(*)::int from turni where campagna_id = '${campB}') tot,
+    (select count(*)::int from notifiche where chiave like 'esaurita:${campB}:%') ne`)).rows[0]
+  dopoScad.s === 'esaurita' && dopoScad.sc === dopoScad.tot && dopoScad.tot === 1 + inv2.length && dopoScad.ne >= 1
+    ? pass('ondate finite → campagna esaurita e staff avvisato') : fail('scadenza ' + JSON.stringify(dopoScad))
+  const neDopo = (await come(null, `select count(*)::int n from notifiche where chiave like 'esaurita:${campB}:%'`)).rows[0].n
+  await come(R, `select avanza_campagne()`)
+  ;(await come(null, `select count(*)::int n from notifiche where chiave like 'esaurita:${campB}:%'`)).rows[0].n === neDopo ? pass('rieseguire avanza_campagne non duplica inviti né notifiche') : fail('avanza non idempotente')
+  const cop = (await come(R, `select richiesti, confermati, rifiutati_scaduti, scoperti, campagna_stato from copertura_fabbisogno where fabbisogno_id = '${fb}'`)).rows[0]
+  cop.richiesti === 3 && cop.confermati === 0 && cop.rifiutati_scaduti === 1 + inv2.length && cop.scoperti === 3 && cop.campagna_stato === 'esaurita'
+    ? pass('cruscotto coerente: 3 richiesti, 0 confermati, tutti gli invitati scaduti, 3 scoperti') : fail('copertura ' + JSON.stringify(cop))
+  ;(await come(C1, `select count(*)::int n from turni where stato = 'scaduto'`)).rows[0].n === 1 ? pass('il collaboratore vede il proprio invito scaduto, non quelli altrui') : fail('turni scaduti visibili')
+  ;(await come(C1, `select count(*)::int n from campagne_invito`)).rows[0].n === 0 ? pass('il collaboratore non vede le campagne') : fail('collaboratore vede campagne')
+
+  const fc = (await come(R, `insert into fabbisogno_personale (evento_id, mansione, quantita_richiesta, ora_inizio, ora_fine) values ('${evc}', 'guardaroba', 1, '18:00', '20:00') returning id`)).rows[0].id
+  const campC = (await come(R, `select avvia_campagna('${fc}', '[{"gruppo_id": null}]') id`)).rows[0].id
+  const apertiC = (await come(null, `select count(*)::int n from turni where campagna_id = '${campC}' and stato = 'proposto'`)).rows[0].n
+  await come(R, `select chiudi_campagna('${campC}')`)
+  const chiusa = (await come(null, `select (select stato from campagne_invito where id = '${campC}') s, (select count(*)::int from turni where campagna_id = '${campC}' and stato = 'annullato' and motivo_rifiuto = 'Invito ritirato') n`)).rows[0]
+  apertiC > 0 && chiusa.s === 'chiusa' && chiusa.n === apertiC ? pass('chiudere la campagna ritira gli inviti aperti') : fail('chiusura ' + JSON.stringify({ apertiC, chiusa }))
+}
+
 console.log('\nScript DEMO commerciale:')
 try {
   const seed = readFileSync(join(dir, '..', 'seed-demo-fase3.sql'), 'utf8')

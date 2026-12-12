@@ -84,7 +84,9 @@ const tutti = () => true
 
 export const AREE: Area[] = [
   { chiave: 'eventi', to: '/eventi', etichetta: 'Eventi', descrizione: 'Calendario, turni e squadra', icona: 'eventi', colore: 'vino', gruppo: 'Operativo', visibile: staff },
+  { chiave: 'copertura', to: '/copertura', etichetta: 'Copertura', descrizione: 'Chi manca per mansione, inviti in corso', icona: 'gruppo', colore: 'teal', gruppo: 'Operativo', visibile: staff },
   { chiave: 'personale', to: '/disponibilita-personale', etichetta: 'Personale', descrizione: 'Chi è libero, impegnato o assente', icona: 'utenti', colore: 'emerald', gruppo: 'Operativo', visibile: staff },
+  { chiave: 'gruppi', to: '/gruppi', etichetta: 'Gruppi', descrizione: 'Persone di fiducia da invitare per prime', icona: 'stella', colore: 'amber', gruppo: 'Operativo', visibile: staff },
   { chiave: 'sopralluoghi', to: '/sopralluoghi', etichetta: 'Sopralluoghi', descrizione: 'Foto, zone, sala 3D e rendering', icona: 'sopralluoghi', colore: 'orange', gruppo: 'Operativo', visibile: staff },
   { chiave: 'clienti', to: '/crm', etichetta: 'Clienti', descrizione: 'Aziende, trattative e richiami', icona: 'clienti', colore: 'sky', gruppo: 'Commerciale', visibile: staff },
   { chiave: 'preventivi', to: '/preventivi', etichetta: 'Preventivi', descrizione: 'Voci, margini e PDF', icona: 'preventivi', colore: 'prugna', gruppo: 'Commerciale', visibile: staff },

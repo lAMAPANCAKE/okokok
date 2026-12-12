@@ -9,6 +9,16 @@ import { oppureErrore, useDati } from '../lib/useDati'
 
 export type TurnoConEvento = Turno & { eventi: Pick<Evento, 'nome' | 'luogo' | 'note' | 'cliente' | 'punto_ritrovo' | 'ora_ritrovo' | 'divisa' | 'referente'> | null }
 
+/** "entro oggi alle 18:30", "entro domani alle 9:00", "entro sab 14 dic alle 12:00" */
+function entro(iso: string) {
+  const d = new Date(iso)
+  const ora = d.toLocaleTimeString('it-IT', { hour: '2-digit', minute: '2-digit' })
+  const giorni = Math.round((new Date(d.toDateString()).getTime() - new Date(new Date().toDateString()).getTime()) / 86400000)
+  if (giorni === 0) return `entro oggi alle ${ora}`
+  if (giorni === 1) return `entro domani alle ${ora}`
+  return `entro ${d.toLocaleDateString('it-IT', { weekday: 'short', day: 'numeric', month: 'short' })} alle ${ora}`
+}
+
 export function SchedaTurno({ turno, onRisposto }: { turno: TurnoConEvento; onRisposto?: () => void }) {
   const [rifiuto, setRifiuto] = useState(false)
   const [motivo, setMotivo] = useState('')
@@ -76,7 +86,20 @@ export function SchedaTurno({ turno, onRisposto }: { turno: TurnoConEvento; onRi
           </>
         )}
       </dl>
-      {ev?.note && turno.stato !== 'annullato' && <p className="mt-2 rounded-lg bg-slate-50 p-2 text-sm whitespace-pre-line text-slate-700">{ev.note}</p>}
+      {turno.stato === 'proposto' && turno.scade_il && (
+        <p className={`mt-3 rounded-lg px-3 py-2 text-sm font-medium ${new Date(turno.scade_il).getTime() - Date.now() < 2 * 3600_000 ? 'bg-red-50 text-red-800' : 'bg-amber-50 text-amber-900'}`}>
+          Rispondi {entro(turno.scade_il)}: poi l’invito passa ad altri.
+        </p>
+      )}
+      {turno.stato === 'in_attesa' && (
+        <p className="mt-3 rounded-lg bg-sky-50 px-3 py-2 text-sm text-sky-900">
+          Hai dato la disponibilità, ma i posti sono già coperti. Se se ne libera uno ti confermiamo in automatico e ti avvisiamo.
+        </p>
+      )}
+      {turno.stato === 'scaduto' && (
+        <p className="mt-3 text-sm text-slate-500">Non hai risposto in tempo. Se sei ancora disponibile scrivi al responsabile.</p>
+      )}
+      {ev?.note && !['annullato', 'scaduto'].includes(turno.stato) && <p className="mt-2 rounded-lg bg-slate-50 p-2 text-sm whitespace-pre-line text-slate-700">{ev.note}</p>}
       {(turno.stato === 'confermato' || turno.stato === 'completato') && (
         <div className="mt-3 flex flex-wrap gap-2">
           <Link to={`/eventi/${turno.evento_id}/ordine`} className="inline-flex min-h-10 items-center rounded-xl px-3 text-sm font-medium text-brand-700 ring-1 ring-brand-100">
@@ -119,6 +142,8 @@ export default function MieiTurni() {
   const oggi = oggiIso()
 
   const { dati, errore, caricamento, ricarica } = useDati(async () => {
+    // Applica le scadenze degli inviti prima di leggere (nessuno scheduler: lo fa chi apre la pagina)
+    await supabase.rpc('avanza_campagne', { p_evento: null })
     let q = supabase.from('turni').select('*, eventi(nome, luogo, note, cliente, punto_ritrovo, ora_ritrovo, divisa, referente)').eq('collaboratore_id', profilo!.id)
     q = vista === 'prossimi' ? q.gte('data', oggi).order('data').order('ora_inizio') : q.lt('data', oggi).order('data', { ascending: false }).limit(60)
     return oppureErrore(await q) as TurnoConEvento[]
