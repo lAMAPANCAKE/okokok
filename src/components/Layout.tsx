@@ -1,7 +1,7 @@
 import { Suspense, useEffect, useRef, useState } from 'react'
 import { Link, NavLink, Outlet, useLocation } from 'react-router-dom'
 import { useAuth, usePermessi } from '../auth/AuthProvider'
-import { apreFoglio, chiudeFoglio, sfuma, useCambioPagina } from '../lib/animazioni'
+import { apreFoglio, chiudeFoglio, sfuma, useCambioPagina, useInclinazione } from '../lib/animazioni'
 import { avviaCoda } from '../lib/coda'
 import { nomeCompleto } from '../lib/format'
 import { AZIONI_NUOVO, areeVisibili, type Colore, type NomeIcona } from '../lib/aree'
@@ -25,6 +25,7 @@ export function Layout() {
   // Cambiando pagina il foglio "Nuovo" si chiude
   useEffect(() => setNuovoAperto(false), [location.pathname])
   const pagina = useCambioPagina<HTMLElement>(location.pathname)
+  useInclinazione()
 
   const gruppi = areeVisibili({ isStaff, isAdmin })
 
@@ -48,7 +49,7 @@ export function Layout() {
   return (
     <div className="min-h-dvh md:flex">
       {/* Navigazione laterale su schermi larghi */}
-      <aside className="sticky top-0 hidden h-dvh w-64 shrink-0 overflow-y-auto border-r border-slate-200 bg-white md:flex md:flex-col print:hidden">
+      <aside className="sticky top-0 hidden h-dvh w-64 shrink-0 overflow-y-auto border-r border-white/70 bg-white/55 backdrop-blur-xl md:flex md:flex-col print:hidden">
         <div className="flex items-start justify-between gap-2 px-5 pt-5 pb-3">
           <Link to="/" className="flex min-w-0 items-center gap-2.5">
             <span className="inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-brand-600 text-white">
@@ -87,7 +88,7 @@ export function Layout() {
 
       <div className="min-w-0 flex-1">
         {/* Barra superiore su telefono */}
-        <header className="sticky top-0 z-10 flex items-center justify-between border-b border-slate-200 bg-white/95 px-4 py-1.5 backdrop-blur md:hidden print:hidden">
+        <header className="sticky top-0 z-10 flex items-center justify-between border-b border-slate-900/5 bg-slate-50/70 px-4 py-1.5 backdrop-blur-xl backdrop-saturate-150 md:hidden print:hidden">
           <Link to="/" className="flex items-center gap-2 font-semibold">
             <span className="inline-flex h-7 w-7 items-center justify-center rounded-lg bg-brand-600 text-white">
               <Icona nome="eventi" className="h-4 w-4" />
@@ -97,7 +98,7 @@ export function Layout() {
           <Campanella />
         </header>
 
-        <main ref={pagina} className="mx-auto w-full max-w-3xl px-4 pt-5 pb-28 md:pb-10">
+        <main ref={pagina} className="mx-auto w-full max-w-3xl px-4 pt-5 pb-32 md:pb-10">
           {/* Le schermate si scaricano a richiesta (React.lazy in App.tsx):
               mentre arrivano, la cornice resta e si vede solo il caricamento */}
           <Suspense fallback={<Caricamento />}>
@@ -106,8 +107,8 @@ export function Layout() {
         </main>
       </div>
 
-      {/* Barra inferiore su telefono: raggiungibile col pollice */}
-      <nav className="pb-safe fixed inset-x-0 bottom-0 z-20 border-t border-slate-200 bg-white/95 backdrop-blur md:hidden print:hidden" aria-label="Navigazione principale">
+      {/* Barra inferiore su telefono: una lastra di vetro sospesa, raggiungibile col pollice */}
+      <nav className="barra-vetro fixed inset-x-3 z-20 rounded-[26px] bg-white/75 ring-1 ring-slate-900/5 shadow-[0_12px_32px_rgba(31,26,23,0.16)] backdrop-blur-2xl backdrop-saturate-150 md:hidden print:hidden" aria-label="Navigazione principale">
         <ul className="mx-auto flex max-w-lg items-end justify-around">
           {barra.map((v) =>
             v === 'nuovo' ? (
@@ -116,7 +117,7 @@ export function Layout() {
                   type="button"
                   onClick={() => setNuovoAperto(true)}
                   aria-label="Crea nuovo"
-                  className="-mt-5 mb-1 inline-flex h-14 w-14 items-center justify-center rounded-2xl bg-brand-600 text-white shadow-[0_6px_16px_rgba(122,31,51,0.28)] hover:bg-brand-700 active:scale-95"
+                  className="-mt-6 mb-1.5 inline-flex h-14 w-14 items-center justify-center rounded-2xl bg-gradient-to-b from-brand-500 to-brand-700 text-white shadow-[0_8px_20px_rgba(122,31,51,0.38),inset_0_1px_0_rgba(255,255,255,0.25)] transition-transform hover:brightness-110 active:scale-95"
                 >
                   <Icona nome="piu" className="h-7 w-7" />
                 </button>
@@ -126,7 +127,7 @@ export function Layout() {
                 <NavLink
                   to={v.to}
                   end={v.to === '/'}
-                  className={({ isActive }) => `flex flex-col items-center gap-0.5 pt-2 pb-1 text-xs font-medium ${isActive ? 'text-brand-700' : 'text-slate-500'}`}
+                  className={({ isActive }) => `flex flex-col items-center gap-0.5 pt-2 pb-1.5 text-xs font-medium ${isActive ? 'text-brand-700' : 'text-slate-500'}`}
                 >
                   {({ isActive }) => (
                     <>
@@ -183,7 +184,7 @@ function FoglioNuovo({ onChiudi }: { onChiudi: () => void }) {
         role="dialog"
         aria-modal="true"
         aria-label="Crea nuovo"
-        className="pb-safe w-full max-w-md rounded-t-3xl bg-white p-4 shadow-xl md:rounded-3xl"
+        className="pb-safe w-full max-w-md rounded-t-3xl bg-white/90 p-4 shadow-2xl ring-1 ring-white/70 backdrop-blur-2xl md:rounded-3xl"
         onClick={(e) => e.stopPropagation()}
       >
         <div className="mx-auto mb-3 h-1 w-10 rounded-full bg-slate-200 md:hidden" />

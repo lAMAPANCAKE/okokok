@@ -720,6 +720,82 @@ const chiaveOggetto = (o: Oggetto, altezza: number) => `${o.tipo}|${o.sedie ?? '
 // ---------------------------------------------------------------------------
 // Scena
 // ---------------------------------------------------------------------------
+/** Tutti i materiali degli arredi: usati dall'editor e dalla sala di vetrina (login, Home). */
+export function creaMateriali(): Record<Materiale, THREE.MeshStandardMaterial> {
+  const tovaglia = mat('#fbfaf7', 0.95)
+  const materiali: Record<Materiale, THREE.MeshStandardMaterial> = {
+    tovaglia,
+    oro: mat('#c8a24f', 0.35, 0.7),
+    cuscino: mat('#f1ece2', 0.9),
+    legno: mat('#8a5a35', 0.6),
+    legnoScuro: mat('#3b2a1e', 0.4),
+    nero: mat('#1f2328', 0.6),
+    metallo: mat('#c9ccd1', 0.25, 0.9),
+    piatto: mat('#ffffff', 0.3),
+    foglie: mat('#3f7a3a', 0.8, 0, { flatShading: true }),
+    vaso: mat('#b5643c', 0.8),
+    fiori: mat('#e8a3b5', 0.7, 0, { flatShading: true }),
+    intonaco: mat('#ece7df', 0.95),
+    torta: mat('#fff4ec', 0.6),
+    tessuto: mat('#55606e', 0.95),
+    frassino: mat('#d89b4c', 0.5),
+    // Da lontano la paglia è un colore pieno: l'intreccio farebbe solo sfarfallio
+    paglia: mat('#d7b06f', 0.9),
+    frassinoFine: new THREE.MeshStandardMaterial({ roughness: 0.45, map: textureFrassino() }),
+    pagliaFine: new THREE.MeshStandardMaterial({ roughness: 0.85, map: texturePaglia() }),
+    pista: new THREE.MeshStandardMaterial({
+      roughness: 0.25,
+      metalness: 0.2,
+      map: textureCanvas(128, (c, d) => {
+        c.fillStyle = '#16181c'
+        c.fillRect(0, 0, d, d)
+        c.fillStyle = '#e9e5dc'
+        c.fillRect(0, 0, d / 2, d / 2)
+        c.fillRect(d / 2, d / 2, d / 2, d / 2)
+      }),
+    }),
+    palco: mat('#2b2f36', 0.5),
+    prato: new THREE.MeshStandardMaterial({ roughness: 1, map: textureCanvas(256, DISEGNI_PAVIMENTO.prato) }),
+    ghiaia: new THREE.MeshStandardMaterial({ roughness: 1, map: textureCanvas(256, disegnaGhiaia) }),
+    telo: mat('#fbfaf7', 0.9, 0, { side: THREE.DoubleSide, transparent: true, opacity: 0.88 }),
+    vetro: mat('#b9d7e8', 0.1, 0.1, { transparent: true, opacity: 0.4 }),
+    candela: mat('#fff2d0', 0.6, 0, { emissive: '#ffb347', emissiveIntensity: 1.6 }),
+    corteccia: mat('#6b4a32', 0.9),
+    siepe: mat('#2f5e2c', 1, 0, { map: textureCanvas(128, (c, d) => { c.fillStyle = '#2f5e2c'; c.fillRect(0, 0, d, d); rumore(c, d, 3000, ['#24501f', '#3f7a3a', '#4a8a42'], 4) }) }),
+    fioriBianchi: mat('#fbf7f0', 0.7, 0, { flatShading: true }),
+    laccato: mat('#0d0f12', 0.12, 0.2),
+    schermo: mat('#eef4fb', 0.5, 0, { emissive: '#dbeafe', emissiveIntensity: 0.35 }),
+    rollup: new THREE.MeshStandardMaterial({
+      roughness: 0.6,
+      map: textureCanvas(256, (c, d) => {
+        // Banner generico: fascia colorata, spazio per il logo e righe di testo
+        c.fillStyle = '#0f172a'
+        c.fillRect(0, 0, d, d)
+        c.fillStyle = '#0ea5e9'
+        c.fillRect(0, d * 0.62, d, d * 0.38)
+        c.fillStyle = '#ffffff'
+        c.beginPath()
+        c.arc(d / 2, d * 0.24, d * 0.12, 0, Math.PI * 2)
+        c.fill()
+        c.fillRect(d * 0.2, d * 0.44, d * 0.6, d * 0.04)
+        c.fillRect(d * 0.28, d * 0.52, d * 0.44, d * 0.025)
+      }),
+    }),
+    blu: mat('#7cc4ea', 0.5),
+    giallo: mat('#f5cf5b', 0.5),
+  }
+  for (const m of [materiali.pista, materiali.prato, materiali.ghiaia, materiali.siepe]) m.map!.repeat.set(0.5, 0.5)
+  materiali.siepe.color.set('#ffffff')
+  return materiali
+}
+
+/** Le parti (geometria + materiale) di un arredo del catalogo, come nell'editor. */
+export function partiArredo(o: Oggetto, altezzaPareti = 3): Parte[] {
+  return costruisciParti(o, altezzaPareti)
+}
+
+export type { Parte, Materiale }
+
 export class Scena3D {
   private renderer: THREE.WebGLRenderer
   private scena = new THREE.Scene()
@@ -802,70 +878,7 @@ export class Scena3D {
     terreno.receiveShadow = true
     this.scena.add(terreno, this.sala, this.arredi, this.aiuti, this.etichette)
 
-    const tovaglia = mat('#fbfaf7', 0.95)
-    this.materiali = {
-      tovaglia,
-      oro: mat('#c8a24f', 0.35, 0.7),
-      cuscino: mat('#f1ece2', 0.9),
-      legno: mat('#8a5a35', 0.6),
-      legnoScuro: mat('#3b2a1e', 0.4),
-      nero: mat('#1f2328', 0.6),
-      metallo: mat('#c9ccd1', 0.25, 0.9),
-      piatto: mat('#ffffff', 0.3),
-      foglie: mat('#3f7a3a', 0.8, 0, { flatShading: true }),
-      vaso: mat('#b5643c', 0.8),
-      fiori: mat('#e8a3b5', 0.7, 0, { flatShading: true }),
-      intonaco: mat('#ece7df', 0.95),
-      torta: mat('#fff4ec', 0.6),
-      tessuto: mat('#55606e', 0.95),
-      frassino: mat('#d89b4c', 0.5),
-      // Da lontano la paglia è un colore pieno: l'intreccio farebbe solo sfarfallio
-      paglia: mat('#d7b06f', 0.9),
-      frassinoFine: new THREE.MeshStandardMaterial({ roughness: 0.45, map: textureFrassino() }),
-      pagliaFine: new THREE.MeshStandardMaterial({ roughness: 0.85, map: texturePaglia() }),
-      pista: new THREE.MeshStandardMaterial({
-        roughness: 0.25,
-        metalness: 0.2,
-        map: textureCanvas(128, (c, d) => {
-          c.fillStyle = '#16181c'
-          c.fillRect(0, 0, d, d)
-          c.fillStyle = '#e9e5dc'
-          c.fillRect(0, 0, d / 2, d / 2)
-          c.fillRect(d / 2, d / 2, d / 2, d / 2)
-        }),
-      }),
-      palco: mat('#2b2f36', 0.5),
-      prato: new THREE.MeshStandardMaterial({ roughness: 1, map: textureCanvas(256, DISEGNI_PAVIMENTO.prato) }),
-      ghiaia: new THREE.MeshStandardMaterial({ roughness: 1, map: textureCanvas(256, disegnaGhiaia) }),
-      telo: mat('#fbfaf7', 0.9, 0, { side: THREE.DoubleSide, transparent: true, opacity: 0.88 }),
-      vetro: mat('#b9d7e8', 0.1, 0.1, { transparent: true, opacity: 0.4 }),
-      candela: mat('#fff2d0', 0.6, 0, { emissive: '#ffb347', emissiveIntensity: 1.6 }),
-      corteccia: mat('#6b4a32', 0.9),
-      siepe: mat('#2f5e2c', 1, 0, { map: textureCanvas(128, (c, d) => { c.fillStyle = '#2f5e2c'; c.fillRect(0, 0, d, d); rumore(c, d, 3000, ['#24501f', '#3f7a3a', '#4a8a42'], 4) }) }),
-      fioriBianchi: mat('#fbf7f0', 0.7, 0, { flatShading: true }),
-      laccato: mat('#0d0f12', 0.12, 0.2),
-      schermo: mat('#eef4fb', 0.5, 0, { emissive: '#dbeafe', emissiveIntensity: 0.35 }),
-      rollup: new THREE.MeshStandardMaterial({
-        roughness: 0.6,
-        map: textureCanvas(256, (c, d) => {
-          // Banner generico: fascia colorata, spazio per il logo e righe di testo
-          c.fillStyle = '#0f172a'
-          c.fillRect(0, 0, d, d)
-          c.fillStyle = '#0ea5e9'
-          c.fillRect(0, d * 0.62, d, d * 0.38)
-          c.fillStyle = '#ffffff'
-          c.beginPath()
-          c.arc(d / 2, d * 0.24, d * 0.12, 0, Math.PI * 2)
-          c.fill()
-          c.fillRect(d * 0.2, d * 0.44, d * 0.6, d * 0.04)
-          c.fillRect(d * 0.28, d * 0.52, d * 0.44, d * 0.025)
-        }),
-      }),
-      blu: mat('#7cc4ea', 0.5),
-      giallo: mat('#f5cf5b', 0.5),
-    }
-    for (const m of [this.materiali.pista, this.materiali.prato, this.materiali.ghiaia, this.materiali.siepe]) m.map!.repeat.set(0.5, 0.5)
-    this.materiali.siepe.color.set('#ffffff')
+    this.materiali = creaMateriali()
 
     this.evidenzia.position.y = 0.012
     this.evidenzia.renderOrder = 2
