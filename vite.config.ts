@@ -30,6 +30,9 @@ export default defineConfig(({ mode }) => {
         // Le chiamate a Supabase non vanno mai in cache: dati personali e sempre aggiornati.
         navigateFallbackDenylist: [/^\/auth/],
         runtimeCaching: [],
+        // ExcelJS (~940 kB) serve solo nella schermata Importa, che richiede rete:
+        // fuori dal precache, si scarica al primo uso.
+        globIgnores: ['**/exceljs.min-*.js'],
         // Gestori di push e clic sulle notifiche
         importScripts: ['push-sw.js'],
       },

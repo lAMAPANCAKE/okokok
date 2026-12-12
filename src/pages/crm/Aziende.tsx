@@ -44,7 +44,12 @@ export default function Aziende() {
       <Intestazione
         titolo="Clienti"
         sottotitolo={dati ? `${dati.aziende.length} aziende nel CRM` : undefined}
-        azione={<Link to="/crm/nuova" className="inline-flex min-h-11 items-center rounded-xl bg-slate-900 px-4 text-sm font-medium text-white">+ Nuova</Link>}
+        azione={
+          <div className="flex gap-2">
+            <Link to="/importa?tipo=aziende" className="inline-flex min-h-11 items-center rounded-xl px-3 text-sm font-medium text-slate-700 ring-1 ring-slate-300">Importa Excel</Link>
+            <Link to="/crm/nuova" className="inline-flex min-h-11 items-center rounded-xl bg-slate-900 px-4 text-sm font-medium text-white">+ Nuova</Link>
+          </div>
+        }
       />
       {errore && <Avviso>{errore}</Avviso>}
       {caricamento || !dati ? (

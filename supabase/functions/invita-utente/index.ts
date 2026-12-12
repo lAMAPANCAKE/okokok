@@ -1,6 +1,8 @@
 // Edge Function: l'admin invita un nuovo utente.
 // Registra l'invito (ruolo e tariffa) e fa inviare da Supabase Auth l'email di invito
 // tramite l'SMTP configurato (Brevo). La service role key resta solo lato server.
+// Se esiste già un invito aperto per l'email (es. creato dall'import Excel, senza
+// email), lo riusa aggiornando ruolo e tariffa e invia l'email adesso.
 import { createClient } from 'npm:@supabase/supabase-js@2'
 
 const cors = {
@@ -55,22 +57,35 @@ Deno.serve(async (req) => {
   if (!RUOLI.includes(ruolo)) return risposta(400, { errore: 'Ruolo non valido' })
   if (!Number.isFinite(tariffa) || tariffa < 0) return risposta(400, { errore: 'Tariffa non valida' })
 
-  // L'invito va registrato prima: il trigger su auth.users lo legge per assegnare il ruolo
-  const { error: errInvito } = await admin
+  // L'invito va registrato prima: il trigger su auth.users lo legge per assegnare il ruolo.
+  // Se è già aperto (import Excel o invio precedente), si aggiorna e si reinvia l'email.
+  const { data: esistente } = await admin
     .from('inviti')
-    .insert({ email, ruolo, tariffa_oraria: tariffa, creato_da: utente.user.id })
-  if (errInvito) {
-    const giaInvitato = errInvito.code === '23505'
-    return risposta(giaInvitato ? 409 : 500, {
-      errore: giaInvitato ? 'Esiste già un invito aperto per questa email' : 'Impossibile registrare l’invito',
-    })
+    .select('id')
+    .eq('email', email)
+    .is('accettato_il', null)
+    .maybeSingle()
+  let creatoOra = false
+  if (esistente) {
+    const { error: errAggiorna } = await admin
+      .from('inviti')
+      .update({ ruolo, tariffa_oraria: tariffa })
+      .eq('id', esistente.id)
+    if (errAggiorna) return risposta(500, { errore: 'Impossibile aggiornare l’invito' })
+  } else {
+    const { error: errInvito } = await admin
+      .from('inviti')
+      .insert({ email, ruolo, tariffa_oraria: tariffa, creato_da: utente.user.id })
+    if (errInvito) return risposta(500, { errore: 'Impossibile registrare l’invito' })
+    creatoOra = true
   }
 
   const { error: errEmail } = await admin.auth.admin.inviteUserByEmail(email, {
     redirectTo: appUrl ? `${appUrl}/benvenuto` : undefined,
   })
   if (errEmail) {
-    await admin.from('inviti').delete().eq('email', email).is('accettato_il', null)
+    // Si rimuove solo l'invito creato in questa chiamata: quello importato resta.
+    if (creatoOra) await admin.from('inviti').delete().eq('email', email).is('accettato_il', null)
     return risposta(400, { errore: `Invio dell’invito non riuscito: ${errEmail.message}` })
   }
 

@@ -11,6 +11,8 @@ import { oppureErrore, useDati } from '../../lib/useDati'
 export default function Utenti() {
   const [cerca, setCerca] = useState('')
   const [modifica, setModifica] = useState<string | null>(null)
+  const [invioA, setInvioA] = useState<string | null>(null)
+  const [esitoInvio, setEsitoInvio] = useState<{ tipo: 'errore' | 'successo'; testo: string } | null>(null)
 
   const { dati, errore, caricamento, ricarica } = useDati(async () => {
     const [utenti, inviti] = await Promise.all([
@@ -31,15 +33,32 @@ export default function Utenti() {
     await ricarica()
   }
 
+  // Invia (o reinvia) l'email per un invito già registrato, es. da import Excel.
+  async function inviaEmailInvito(i: Invito) {
+    setEsitoInvio(null)
+    setInvioA(i.id)
+    const errore = await chiamaInvitaUtente(i.email, i.ruolo, i.tariffa_oraria)
+    setInvioA(null)
+    if (errore) return setEsitoInvio({ tipo: 'errore', testo: errore })
+    setEsitoInvio({ tipo: 'successo', testo: `Invito inviato a ${i.email}` })
+    await ricarica()
+  }
+
   return (
     <>
       <Intestazione
         titolo="Utenti"
         sottotitolo={dati ? `${dati.utenti.filter((u) => u.attivo).length} attivi` : undefined}
-        azione={<Link to="/admin/impostazioni" className="inline-flex min-h-11 items-center rounded-xl px-3 text-sm font-medium text-slate-700 ring-1 ring-slate-300">Impostazioni</Link>}
+        azione={
+          <div className="flex gap-2">
+            <Link to="/importa?tipo=personale" className="inline-flex min-h-11 items-center rounded-xl px-3 text-sm font-medium text-slate-700 ring-1 ring-slate-300">Importa Excel</Link>
+            <Link to="/admin/impostazioni" className="inline-flex min-h-11 items-center rounded-xl px-3 text-sm font-medium text-slate-700 ring-1 ring-slate-300">Impostazioni</Link>
+          </div>
+        }
       />
 
       <ModuloInvito onInviato={() => void ricarica()} />
+      {esitoInvio && <div className="mb-4"><Avviso tipo={esitoInvio.tipo}>{esitoInvio.testo}</Avviso></div>}
 
       {errore && <Avviso>{errore}</Avviso>}
       {caricamento ? (
@@ -54,10 +73,17 @@ export default function Utenti() {
                   <li key={i.id}>
                     <Scheda className="flex items-center justify-between gap-3 py-3">
                       <div className="min-w-0 text-sm">
-                        <p className="truncate font-medium">{i.email}</p>
-                        <p className="text-slate-500">{ETICHETTA_RUOLO[i.ruolo]} · {formatEuro(i.tariffa_oraria)}/h · inviato {formatData(i.creato_il.slice(0, 10))}</p>
+                        <p className="truncate font-medium">{[i.nome, i.cognome].filter(Boolean).join(' ') || i.email}</p>
+                        <p className="truncate text-slate-500">
+                          {[i.nome || i.cognome ? i.email : null, i.telefono, `${ETICHETTA_RUOLO[i.ruolo]} · ${formatEuro(i.tariffa_oraria)}/h`, `creato ${formatData(i.creato_il.slice(0, 10))}`]
+                            .filter(Boolean)
+                            .join(' · ')}
+                        </p>
                       </div>
-                      <Bottone variante="fantasma" className="min-h-10 text-sm text-red-700" onClick={() => void revocaInvito(i.id)}>Revoca</Bottone>
+                      <div className="flex shrink-0 gap-1">
+                        <Bottone variante="fantasma" className="min-h-10 text-sm" caricamento={invioA === i.id} onClick={() => void inviaEmailInvito(i)}>Invia email</Bottone>
+                        <Bottone variante="fantasma" className="min-h-10 text-sm text-red-700" onClick={() => void revocaInvito(i.id)}>Revoca</Bottone>
+                      </div>
                     </Scheda>
                   </li>
                 ))}
@@ -95,6 +121,23 @@ export default function Utenti() {
   )
 }
 
+/** Chiama la Edge Function invita-utente; restituisce il messaggio di errore o null. */
+async function chiamaInvitaUtente(email: string, ruolo: Ruolo, tariffa: number): Promise<string | null> {
+  const { data, error } = await supabase.functions.invoke('invita-utente', {
+    body: { email, ruolo, tariffa_oraria: tariffa },
+  })
+  if (error) {
+    // L'errore della funzione arriva nel corpo della risposta
+    let testo = messaggioErrore(error)
+    try {
+      const corpo = await (error as { context?: Response }).context?.json()
+      if (corpo?.errore) testo = corpo.errore
+    } catch { /* risposta non JSON */ }
+    return testo
+  }
+  return data?.errore ?? null
+}
+
 function ModuloInvito({ onInviato }: { onInviato: () => void }) {
   const [aperto, setAperto] = useState(false)
   const [email, setEmail] = useState('')
@@ -107,20 +150,9 @@ function ModuloInvito({ onInviato }: { onInviato: () => void }) {
     e.preventDefault()
     setEsito(null)
     setInvio(true)
-    const { data, error } = await supabase.functions.invoke('invita-utente', {
-      body: { email: email.trim(), ruolo, tariffa_oraria: Number(tariffa) || 0 },
-    })
+    const errore = await chiamaInvitaUtente(email.trim(), ruolo, Number(tariffa) || 0)
     setInvio(false)
-    if (error) {
-      // L'errore della funzione arriva nel corpo della risposta
-      let testo = messaggioErrore(error)
-      try {
-        const corpo = await (error as { context?: Response }).context?.json()
-        if (corpo?.errore) testo = corpo.errore
-      } catch { /* risposta non JSON */ }
-      return setEsito({ tipo: 'errore', testo })
-    }
-    if (data?.errore) return setEsito({ tipo: 'errore', testo: data.errore })
+    if (errore) return setEsito({ tipo: 'errore', testo: errore })
     setEsito({ tipo: 'successo', testo: `Invito inviato a ${email.trim()}` })
     setEmail('')
     setTariffa('')

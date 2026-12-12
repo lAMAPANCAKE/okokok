@@ -104,6 +104,10 @@ export interface RiepilogoMensile {
 export interface Invito {
   id: string
   email: string
+  nome: string | null
+  cognome: string | null
+  telefono: string | null
+  competenze: string[]
   ruolo: Ruolo
   tariffa_oraria: number
   creato_il: string
