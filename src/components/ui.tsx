@@ -165,9 +165,9 @@ export function BadgeEvento({ stato }: { stato: StatoEvento }) {
 
 export function Statistica({ etichetta, valore, evidenzia }: { etichetta: string; valore: ReactNode; evidenzia?: boolean }) {
   return (
-    <div className="rounded-2xl bg-white p-4 shadow-sm">
+    <div className="min-w-0 rounded-2xl bg-white p-4 shadow-sm">
       <p className="text-[13px] font-medium text-slate-500">{etichetta}</p>
-      <p className={`mt-1 text-[28px] leading-tight font-semibold tracking-tight tabular-nums ${evidenzia ? 'text-orange-600' : ''}`}>{typeof valore === 'number' ? <Conteggio valore={valore} /> : valore}</p>
+      <p className={`mt-1 text-[28px] leading-tight font-semibold tracking-tight break-words tabular-nums ${evidenzia ? 'text-orange-600' : ''}`}>{typeof valore === 'number' ? <Conteggio valore={valore} /> : valore}</p>
     </div>
   )
 }

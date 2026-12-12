@@ -144,19 +144,20 @@ function DaFare({ isAdmin }: { isAdmin: boolean }) {
     let rimborsiQ = supabase.from('rimborsi').select('id', { count: 'exact', head: true }).eq('stato', 'richiesto')
     if (!isAdmin) rimborsiQ = rimborsiQ.neq('collaboratore_id', profilo!.id)
     const rimborsi = await conta(rimborsiQ)
-    if (!isAdmin) return { rimborsi, verifica: 0, scadenze: 0, daPagare: 0, daAttivare: 0, fattureScadute: 0, importoScaduto: 0 }
-    const [verifica, scadenze, saldi, daAttivare, scadute] = await Promise.all([
+    if (!isAdmin) return { rimborsi, verifica: 0, scadenze: 0, daPagare: 0, daAttivare: 0, invitiAperti: 0, fattureScadute: 0, importoScaduto: 0 }
+    const [verifica, scadenze, saldi, daAttivare, scadute, invitiAperti] = await Promise.all([
       conta(supabase.from('documenti').select('id', { count: 'exact', head: true }).eq('stato_verifica', 'in_verifica')),
       conta(supabase.from('documenti_validita').select('id', { count: 'exact', head: true }).eq('piu_recente', true).neq('stato_verifica', 'rifiutato').in('validita', ['in_scadenza', 'scaduto'])),
       supabase.from('saldi').select('saldo').gt('saldo', 0),
       // Include chi si è registrato da solo e attende l'abilitazione
       conta(supabase.from('profiles').select('id', { count: 'exact', head: true }).eq('attivo', false)),
       supabase.from('fatture_stato').select('residuo').eq('stato', 'scaduta'),
+      conta(supabase.from('inviti').select('id', { count: 'exact', head: true }).is('accettato_il', null)),
     ])
     const daPagare = (oppureErrore(saldi) as { saldo: number }[]).reduce((s, r) => s + Number(r.saldo), 0)
     const righeScadute = oppureErrore(scadute) as { residuo: number }[]
     const importoScaduto = righeScadute.reduce((s, r) => s + Number(r.residuo), 0)
-    return { rimborsi, verifica, scadenze, daPagare, daAttivare, fattureScadute: righeScadute.length, importoScaduto }
+    return { rimborsi, verifica, scadenze, daPagare, daAttivare, invitiAperti, fattureScadute: righeScadute.length, importoScaduto }
   }, [isAdmin, profilo?.id])
 
   if (!dati) return null
@@ -173,7 +174,8 @@ function DaFare({ isAdmin }: { isAdmin: boolean }) {
             valore: formatEuro(dati.importoScaduto),
             attivo: dati.importoScaduto > 0,
           },
-          { to: '/admin/utenti', testo: 'Account da attivare', valore: String(dati.daAttivare), attivo: dati.daAttivare > 0 },
+          { to: '/admin/utenti#non-attivi', testo: 'Account non attivi da controllare', valore: String(dati.daAttivare), attivo: dati.daAttivare > 0 },
+          { to: '/admin/utenti', testo: 'Inviti in attesa', valore: String(dati.invitiAperti), attivo: dati.invitiAperti > 0 },
         ]
       : []),
   ]

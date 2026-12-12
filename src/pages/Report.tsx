@@ -6,12 +6,24 @@ import { supabase } from '../lib/supabase'
 import type { Azienda, ReportEvento } from '../lib/types'
 import { oppureErrore, useDati } from '../lib/useDati'
 
+/**
+ * Costi del personale completi? Se ci sono turni confermati senza ore, o il preventivo prevedeva
+ * personale ma non risulta nessun compenso, il margine sarebbe gonfiato: lo segnaliamo come parziale
+ * e lo teniamo fuori dai totali.
+ */
+function motivoCostiIncompleti(r: ReportEvento): string | null {
+  if (r.turni_senza_ore > 0) return r.turni_senza_ore === 1 ? '1 turno confermato senza ore registrate' : `${r.turni_senza_ore} turni confermati senza ore registrate`
+  if (Number(r.costo_personale) === 0 && Number(r.costo_preventivato) > 0) return 'nessun compenso registrato per il personale'
+  return null
+}
+
 function calcola(r: ReportEvento) {
   const costo = Number(r.costo_personale) + Number(r.costo_rimborsi)
   const ricavo = Number(r.ricavo)
   const margine = ricavo - costo
   const preventivato = ricavo - Number(r.costo_preventivato)
-  return { costo, ricavo, margine, pct: ricavo > 0 ? (margine / ricavo) * 100 : null, preventivato, scostamento: margine - preventivato }
+  const incompleto = motivoCostiIncompleti(r)
+  return { costo, ricavo, margine, pct: ricavo > 0 ? (margine / ricavo) * 100 : null, preventivato, scostamento: margine - preventivato, incompleto }
 }
 
 /** Riquadro economico nella pagina dell'evento (solo staff). */
@@ -26,16 +38,16 @@ export function EconomiaEvento({ r }: { r: ReportEvento }) {
         <div className="flex justify-between"><span className="text-slate-500">Compensi registrati ({formatOre(r.ore_lavorate)})</span><span className="tabular-nums">−{formatEuro(r.costo_personale)}</span></div>
         <div className="flex justify-between"><span className="text-slate-500">Rimborsi spese</span><span className="tabular-nums">−{formatEuro(r.costo_rimborsi)}</span></div>
         <div className="flex justify-between border-t border-slate-100 pt-2 font-semibold">
-          <span>Margine reale</span>
+          <span>{c.incompleto ? 'Margine parziale' : 'Margine reale'}</span>
           <span className={`tabular-nums ${c.margine < 0 ? 'text-red-700' : ''}`}>{formatEuro(c.margine)}{c.pct !== null && ` (${formatPercentuale(c.pct)})`}</span>
         </div>
-        {r.preventivo_id && (
+        {r.preventivo_id && !c.incompleto && (
           <p className="text-xs text-slate-500">
             Margine previsto nel preventivo {formatEuro(c.preventivato)} · scostamento{' '}
             <span className={c.scostamento < 0 ? 'text-red-700' : 'text-emerald-700'}>{c.scostamento >= 0 ? '+' : ''}{formatEuro(c.scostamento)}</span>
           </p>
         )}
-        {r.turni_senza_ore > 0 && <p className="text-xs text-amber-700">{r.turni_senza_ore} turni confermati senza ore registrate: il costo è ancora parziale.</p>}
+        {c.incompleto && <p className="text-xs text-orange-700">Costi incompleti ({c.incompleto}): il margine reale sarà più basso. Registra le ore dei turni per chiuderlo.</p>}
       </Scheda>
     </section>
   )
@@ -76,24 +88,30 @@ export default function Report() {
   }, [dal, oggi])
 
   const totali = useMemo(() => {
-    const t = { ricavo: 0, costo: 0, margine: 0, conPreventivo: 0 }
+    // Nei totali solo gli eventi con preventivo accettato e costi completi
+    const t = { ricavo: 0, costo: 0, margine: 0, completi: 0, incompleti: 0, ricavoEscluso: 0 }
     for (const r of dati?.righe ?? []) {
       const c = calcola(r)
       if (!r.preventivo_id) continue
+      if (c.incompleto) {
+        t.incompleti++
+        t.ricavoEscluso += c.ricavo
+        continue
+      }
       t.ricavo += c.ricavo
       t.costo += c.costo
       t.margine += c.margine
-      t.conPreventivo++
+      t.completi++
     }
     return t
   }, [dati])
 
   function esporta() {
     scaricaCsv(`report-eventi-${oggi}.csv`, [
-      ['Data', 'Evento', 'Cliente', 'Preventivo', 'Ricavo (€)', 'Compensi (€)', 'Rimborsi (€)', 'Margine (€)', 'Margine %', 'Margine previsto (€)', 'Ore lavorate'],
+      ['Data', 'Evento', 'Cliente', 'Preventivo', 'Ricavo (€)', 'Compensi (€)', 'Rimborsi (€)', 'Margine (€)', 'Margine %', 'Margine previsto (€)', 'Ore lavorate', 'Costi'],
       ...(dati?.righe ?? []).map((r) => {
         const c = calcola(r)
-        return [r.data, r.nome, (r.azienda_id && dati?.aziende.get(r.azienda_id)) || '', r.preventivo_numero ?? '', c.ricavo, Number(r.costo_personale), Number(r.costo_rimborsi), c.margine, c.pct === null ? '' : Math.round(c.pct * 10) / 10, r.preventivo_id ? c.preventivato : '', Number(r.ore_lavorate)]
+        return [r.data, r.nome, (r.azienda_id && dati?.aziende.get(r.azienda_id)) || '', r.preventivo_numero ?? '', c.ricavo, Number(r.costo_personale), Number(r.costo_rimborsi), c.margine, c.pct === null ? '' : Math.round(c.pct * 10) / 10, r.preventivo_id ? c.preventivato : '', Number(r.ore_lavorate), c.incompleto ? `incompleti: ${c.incompleto}` : 'completi']
       }),
     ])
   }
@@ -113,12 +131,24 @@ export default function Report() {
         <Caricamento />
       ) : (
         <div className="space-y-4">
-          <div className="grid grid-cols-3 gap-3">
-            <Statistica etichetta="Ricavi" valore={<span className="text-lg">{formatEuro(totali.ricavo)}</span>} />
-            <Statistica etichetta="Costi" valore={<span className="text-lg">{formatEuro(totali.costo)}</span>} />
-            <Statistica etichetta="Margine" valore={<span className="text-lg">{totali.ricavo ? formatPercentuale((totali.margine / totali.ricavo) * 100) : '—'}</span>} />
+          <div className="grid grid-cols-2 gap-3 md:grid-cols-3">
+            <Statistica etichetta="Ricavi" valore={<span className="text-xl md:text-2xl">{formatEuro(totali.ricavo)}</span>} />
+            <Statistica etichetta="Costi reali" valore={<span className="text-xl md:text-2xl">{formatEuro(totali.costo)}</span>} />
+            <div className="col-span-2 md:col-span-1">
+              <Statistica
+                etichetta="Margine"
+                valore={<span className="text-xl md:text-2xl">{totali.ricavo ? `${formatPercentuale((totali.margine / totali.ricavo) * 100)} · ${formatEuro(totali.margine)}` : '—'}</span>}
+              />
+            </div>
           </div>
-          <p className="text-xs text-slate-500">Totali calcolati sui {totali.conPreventivo} eventi con preventivo accettato. Gli eventi senza preventivo mostrano solo i costi.</p>
+          <p className="text-[13px] text-slate-500">
+            {totali.completi === 1 ? 'Calcolato su 1 evento' : `Calcolato sui ${totali.completi} eventi`} con preventivo accettato e costi completi. Gli eventi senza preventivo mostrano solo i costi.
+          </p>
+          {totali.incompleti > 0 && (
+            <Avviso tipo="info">
+              {totali.incompleti === 1 ? '1 evento è escluso' : `${totali.incompleti} eventi sono esclusi`} dal margine perché i costi del personale non sono completi (ricavi esclusi {formatEuro(totali.ricavoEscluso)}). Registra le ore dei turni per includerli.
+            </Avviso>
+          )}
           {dati.righe.length > 0 && <Bottone variante="secondario" className="min-h-10 text-sm" onClick={esporta}>Esporta CSV</Bottone>}
           {dati.righe.length === 0 ? (
             <Vuoto titolo="Nessun evento con ricavi o costi nel periodo" testo="Collega un preventivo accettato all’evento (pulsante “Crea evento”) e registra le ore." />
@@ -128,7 +158,7 @@ export default function Report() {
                 const c = calcola(r)
                 return (
                   <li key={r.evento_id}>
-                    <Link to={`/eventi/${r.evento_id}`} className="block rounded-2xl bg-white p-4 ring-1 ring-slate-200 hover:ring-slate-300">
+                    <Link to={`/eventi/${r.evento_id}`} className="premibile block rounded-2xl bg-white p-4 shadow-sm hover:shadow-md">
                       <div className="flex items-start justify-between gap-2">
                         <div className="min-w-0">
                           <p className="text-sm text-slate-500">{formatData(r.data)}{r.azienda_id && ` · ${dati.aziende.get(r.azienda_id) ?? ''}`}</p>
@@ -136,12 +166,12 @@ export default function Report() {
                           <p className="text-sm text-slate-500">
                             {r.preventivo_id ? `Ricavo ${formatEuro(c.ricavo)}` : 'Senza preventivo'} · costi {formatEuro(c.costo)}
                           </p>
+                          {c.incompleto && <p className="text-xs text-orange-700">{c.incompleto}</p>}
                         </div>
                         {r.preventivo_id && (
                           <div className="shrink-0 text-right">
-                            <p className={`font-semibold tabular-nums ${c.margine < 0 ? 'text-red-700' : ''}`}>{formatEuro(c.margine)}</p>
-                            <p className="text-xs text-slate-500">{formatPercentuale(c.pct)}</p>
-                            {r.turni_senza_ore > 0 && <p className="text-xs text-amber-700">ore mancanti</p>}
+                            <p className={`font-semibold tabular-nums ${c.incompleto ? 'text-slate-400' : c.margine < 0 ? 'text-red-700' : ''}`}>{formatEuro(c.margine)}</p>
+                            {c.incompleto ? <p className="text-xs font-medium text-orange-700">margine parziale</p> : <p className="text-xs text-slate-500">{formatPercentuale(c.pct)}</p>}
                           </div>
                         )}
                       </div>
