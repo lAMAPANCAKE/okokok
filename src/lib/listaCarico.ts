@@ -24,6 +24,8 @@ export interface VoceCarico {
   caricato: boolean
   /** Generata in automatico: si ricalcola con "Aggiorna"; le voci a mano restano */
   auto?: boolean
+  /** Articolo del catalogo noleggi collegato (solo staff ne vede costo e fornitore) */
+  attrezzatura_id?: string
 }
 
 export interface ListaCarico {

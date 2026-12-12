@@ -8,13 +8,33 @@ import { REPARTI, aggiornaLista, generaListaCarico, type ListaCarico as Lista, t
 import type { Piatto } from '../../lib/ordineServizio'
 import { scaricaPdfListaCarico } from '../../lib/pdfListaCarico'
 import { messaggioErrore, supabase } from '../../lib/supabase'
-import type { Evento } from '../../lib/types'
+import type { Attrezzatura, Evento, FornitoreNoleggio, OrdineNoleggio } from '../../lib/types'
+import NoleggioEvento from '../../components/NoleggioEvento'
 import { oppureErrore, useDati } from '../../lib/useDati'
 import { ChipIcona } from '../../components/aree'
 import { ICONA_REPARTO } from '../../lib/aree'
 import type { ZonaSopralluogo } from '../../lib/zone'
 
 const listaVuota = (eventoId: string): Lista => ({ evento_id: eventoId, voci: [], coperti: null, ospiti: null, scorta_pct: 10 })
+const chiaveNome = (t: string) => t.trim().toLowerCase().replace(/\s+/g, ' ')
+
+/**
+ * Collega le voci al catalogo attrezzature: tiene il collegamento già scelto (anche per una
+ * voce ricalcolata con la stessa chiave), altrimenti cerca un articolo attivo con lo stesso nome.
+ */
+function collegaCatalogo(voci: VoceCarico[], catalogo: Attrezzatura[], precedenti: VoceCarico[] = []): VoceCarico[] {
+  if (!catalogo.length) return voci
+  const perNome = new Map(catalogo.filter((a) => a.attiva).map((a) => [chiaveNome(a.nome), a.id]))
+  const ids = new Set(catalogo.map((a) => a.id))
+  const prima = new Map(precedenti.filter((v) => v.attrezzatura_id !== undefined).map((v) => [`${v.reparto}|${chiaveNome(v.voce)}`, v.attrezzatura_id]))
+  return voci.map((v) => {
+    if (v.attrezzatura_id !== undefined) return v
+    const k = `${v.reparto}|${chiaveNome(v.voce)}`
+    if (prima.has(k)) return { ...v, attrezzatura_id: prima.get(k) }
+    const id = perNome.get(chiaveNome(v.voce))
+    return id && ids.has(id) ? { ...v, attrezzatura_id: id } : v
+  })
+}
 
 /**
  * Lista di carico dell'evento, divisa per reparto (sala, bar, cucina, allestimento, consumabili).
@@ -30,6 +50,8 @@ export default function ListaCarico() {
   const [soloDaCaricare, setSoloDaCaricare] = useState(false)
   const [nuove, setNuove] = useState<Partial<Record<Reparto, string>>>({})
   const [messaggio, setMessaggio] = useState<{ tipo: 'errore' | 'successo' | 'info'; testo: string } | null>(null)
+  // Gli ordini si ricaricano da soli, senza toccare le modifiche alla lista non ancora salvate
+  const [ordini, setOrdini] = useState<OrdineNoleggio[] | null>(null)
 
   const { dati, errore, caricamento, ricarica } = useDati(async () => {
     const [ev, li] = await Promise.all([
@@ -41,6 +63,31 @@ export default function ListaCarico() {
     let zone: ZonaSopralluogo[] = []
     let menu: Piatto[] = []
     let ospitiPreventivo: number | null = null
+    let catalogo: Attrezzatura[] = []
+    let fornitori: FornitoreNoleggio[] = []
+    let ordini: OrdineNoleggio[] = []
+    const impegnoAltri = new Map<string, number>()
+    if (isStaff && ev.data) {
+      const e = ev.data as Evento & { created_at: string }
+      const [ca, fo, or, stessoGiorno] = await Promise.all([
+        supabase.from('attrezzature').select('*').order('nome'),
+        supabase.from('fornitori_noleggio').select('*').order('nome'),
+        supabase.from('ordini_noleggio').select('*').eq('evento_id', id).order('created_at'),
+        supabase.from('eventi').select('id, created_at').eq('data', e.data).neq('stato', 'annullato').neq('id', id),
+      ])
+      catalogo = (ca.data ?? []) as Attrezzatura[]
+      fornitori = (fo.data ?? []) as FornitoreNoleggio[]
+      ordini = (or.data ?? []) as OrdineNoleggio[]
+      // Stessa regola del database: i pezzi propri vanno prima agli eventi creati prima
+      const prima = ((stessoGiorno.data ?? []) as { id: string; created_at: string }[])
+        .filter((x) => x.created_at < e.created_at || (x.created_at === e.created_at && x.id < id)).map((x) => x.id)
+      if (prima.length && catalogo.length) {
+        const altre = ((await supabase.from('liste_carico').select('voci').in('evento_id', prima)).data ?? []) as { voci: VoceCarico[] }[]
+        for (const v of altre.flatMap((l) => l.voci)) {
+          if (v.attrezzatura_id && typeof v.quantita === 'number' && v.quantita > 0) impegnoAltri.set(v.attrezzatura_id, (impegnoAltri.get(v.attrezzatura_id) ?? 0) + v.quantita)
+        }
+      }
+    }
     if (isStaff) {
       const [so, pv, os] = await Promise.all([
         supabase.from('sopralluoghi').select('id, allestimento').eq('evento_id', id),
@@ -57,7 +104,7 @@ export default function ListaCarico() {
       menu = ((os.data as { menu: Piatto[] } | null)?.menu ?? []) as Piatto[]
     }
     const copertiSala = allestimento ? riepilogo(normalizzaAllestimento(allestimento, null)).coperti : 0
-    return { evento: oppureErrore(ev) as Evento, lista: oppureErrore(li) as Lista | null, allestimento, zone, menu, copertiSala, ospitiPreventivo }
+    return { evento: oppureErrore(ev) as Evento, lista: oppureErrore(li) as Lista | null, allestimento, zone, menu, copertiSala, ospitiPreventivo, catalogo, fornitori, ordini, impegnoAltri }
   }, [id, isStaff])
 
   useEffect(() => {
@@ -65,7 +112,13 @@ export default function ListaCarico() {
     const l = dati.lista ?? listaVuota(id)
     setLista({ ...l, coperti: l.coperti ?? (dati.copertiSala || dati.ospitiPreventivo), ospiti: l.ospiti ?? (dati.ospitiPreventivo ?? (dati.copertiSala || null)) })
     setModificato(false)
+    setOrdini(dati.ordini)
   }, [dati, id])
+
+  async function ricaricaOrdini() {
+    const { data } = await supabase.from('ordini_noleggio').select('*').eq('evento_id', id).order('created_at')
+    setOrdini((data ?? []) as OrdineNoleggio[])
+  }
 
   if (caricamento && !dati) return <Caricamento />
   if (!dati) return <Avviso>{errore || 'Evento non trovato'}</Avviso>
@@ -83,7 +136,7 @@ export default function ListaCarico() {
       coperti: lista.coperti ?? 0, ospiti: lista.ospiti ?? 0, scortaPct: lista.scorta_pct,
     })
     if (!nuoveVoci.length) return setMessaggio({ tipo: 'info', testo: 'Indica coperti e ospiti, oppure collega un sopralluogo con l’allestimento 3D.' })
-    const aggiornata = aggiornaLista(lista.voci, nuoveVoci)
+    const aggiornata = collegaCatalogo(aggiornaLista(lista.voci, nuoveVoci), dati!.catalogo, lista.voci)
     cambia({ voci: aggiornata })
     setMessaggio({ tipo: 'info', testo: lista.voci.length ? 'Lista aggiornata: le voci aggiunte a mano e quelle già caricate sono rimaste. Ricordati di salvare.' : `${aggiornata.length} voci calcolate. Controllale e salva.` })
   }
@@ -93,7 +146,7 @@ export default function ListaCarico() {
     setMessaggio(null)
     const { error } = await supabase.from('liste_carico').upsert({
       evento_id: id,
-      voci: lista.voci.filter((v) => v.voce.trim() && v.quantita > 0),
+      voci: collegaCatalogo(lista.voci.filter((v) => v.voce.trim() && v.quantita > 0), dati!.catalogo),
       coperti: lista.coperti,
       ospiti: lista.ospiti,
       scorta_pct: lista.scorta_pct,
@@ -122,7 +175,7 @@ export default function ListaCarico() {
   function aggiungi(reparto: Reparto) {
     const voce = nuove[reparto]?.trim()
     if (!voce) return
-    cambia({ voci: [...lista.voci, { chiave: crypto.randomUUID(), reparto, voce, quantita: 1, unita: 'pz', caricato: false }] })
+    cambia({ voci: [...lista.voci, ...collegaCatalogo([{ chiave: crypto.randomUUID(), reparto, voce, quantita: 1, unita: 'pz', caricato: false }], dati!.catalogo)] })
     setNuove((n) => ({ ...n, [reparto]: '' }))
   }
 
@@ -201,6 +254,19 @@ export default function ListaCarico() {
                       <div className="min-w-0 flex-1">
                         <Input className={`min-h-10 ${v.caricato ? 'text-slate-400 line-through' : ''}`} value={v.voce} onChange={(e) => cambiaVoce(v.chiave, { voce: e.target.value, auto: false })} aria-label="Voce" />
                         {(v.note || (v.unita && v.unita !== 'pz')) && <p className="px-1 text-xs text-slate-500">{[v.unita && v.unita !== 'pz' ? v.unita : '', v.note].filter(Boolean).join(' · ')}</p>}
+                        {dati.catalogo.length > 0 && (
+                          <select
+                            className={`mt-0.5 max-w-full truncate rounded-md bg-transparent px-1 py-0.5 text-xs ${v.attrezzatura_id ? 'text-sky-700' : 'text-slate-400'}`}
+                            value={v.attrezzatura_id ?? ''}
+                            onChange={(e) => cambiaVoce(v.chiave, { attrezzatura_id: e.target.value || '' })}
+                            aria-label={`Articolo del catalogo per ${v.voce}`}
+                          >
+                            <option value="">{v.attrezzatura_id === '' ? 'Non dal catalogo' : 'Collega al catalogo…'}</option>
+                            {[...dati.catalogo].filter((a) => a.attiva || a.id === v.attrezzatura_id).sort((a, b) => Number(b.reparto === reparto) - Number(a.reparto === reparto) || a.nome.localeCompare(b.nome)).map((a) => (
+                              <option key={a.id} value={a.id}>↔ {a.nome}</option>
+                            ))}
+                          </select>
+                        )}
                       </div>
                       <button type="button" onClick={() => cambia({ voci: lista.voci.filter((x) => x.chiave !== v.chiave) })} aria-label={`Elimina ${v.voce}`} className="flex h-11 w-11 shrink-0 items-center justify-center rounded-lg text-slate-500 hover:bg-slate-100 hover:text-red-700">✕</button>
                     </>
@@ -223,6 +289,10 @@ export default function ListaCarico() {
           </section>
         )
       })}
+
+      {isStaff && (
+        <NoleggioEvento evento={evento} voci={lista.voci} catalogo={dati.catalogo} impegnoAltri={dati.impegnoAltri} fornitori={dati.fornitori} ordini={ordini ?? dati.ordini} listaSalvata={!modificato} onCambio={ricaricaOrdini} />
+      )}
 
       {isStaff && modificato && (
         <div className="pb-safe sticky bottom-20 z-10 md:bottom-4">
