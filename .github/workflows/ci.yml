@@ -1,0 +1,26 @@
+name: CI
+
+# Controlli automatici a ogni push su main e a ogni pull request:
+# lint, build (con controllo dei tipi) e test del database (RLS e regole).
+# Non servono segreti: la build non richiede le variabili Supabase e i test
+# girano su un Postgres in memoria (scripts/verifica-db.mjs).
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+
+jobs:
+  verifica:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - run: npm run lint
+      - run: npm run build
+      - run: npm run test:db
