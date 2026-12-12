@@ -1,5 +1,5 @@
-import { useState, type FormEvent } from 'react'
-import { Link } from 'react-router-dom'
+import { useEffect, useState, type FormEvent } from 'react'
+import { Link, useLocation } from 'react-router-dom'
 import { useAuth } from '../../auth/AuthProvider'
 import { FotoProfilo } from '../../components/ModuloProfilo'
 import { Avviso, Bottone, Campo, Caricamento, Input, Intestazione, Scheda, Select, Vuoto } from '../../components/ui'
@@ -22,10 +22,46 @@ export default function Utenti() {
     return { utenti: oppureErrore(utenti) as Profilo[], inviti: oppureErrore(inviti) as Invito[] }
   }, [])
 
+  // Arrivando dalla Home ("Account non attivi") porta direttamente alla sezione
+  const { hash } = useLocation()
+  useEffect(() => {
+    if (dati && hash) document.getElementById(hash.slice(1))?.scrollIntoView({ block: 'start' })
+  }, [dati, hash])
+
   const filtrati = (dati?.utenti ?? []).filter((u) => {
     const q = cerca.trim().toLowerCase()
     return !q || nomeCompleto(u).toLowerCase().includes(q) || u.email.toLowerCase().includes(q) || u.competenze.some((c) => c.includes(q))
   })
+  // Prima chi lavora, poi gli account non attivi (in attesa di abilitazione o disattivati) in una sezione a parte
+  const attivi = filtrati.filter((u) => u.attivo)
+  const nonAttivi = filtrati.filter((u) => !u.attivo)
+  const totaleAttivi = (dati?.utenti ?? []).filter((u) => u.attivo).length
+  const totaleNonAttivi = (dati?.utenti.length ?? 0) - totaleAttivi
+
+  async function attiva(u: Profilo) {
+    const { error } = await supabase.from('profiles').update({ attivo: true }).eq('id', u.id)
+    if (error) return setEsitoInvio({ tipo: 'errore', testo: messaggioErrore(error) })
+    setEsitoInvio({ tipo: 'successo', testo: `${nomeCompleto(u)} ora può accedere` })
+    await ricarica()
+  }
+
+  const riga = (u: Profilo) => (
+    <li key={u.id}>
+      <Scheda>
+        <div className="flex items-center gap-3">
+          <button className="flex min-w-0 flex-1 items-center gap-3 text-left" onClick={() => setModifica(modifica === u.id ? null : u.id)} aria-expanded={modifica === u.id}>
+            <FotoProfilo profilo={u} dimensione="h-10 w-10" />
+            <div className="min-w-0 flex-1">
+              <p className={`truncate font-medium ${u.attivo ? '' : 'text-slate-500'}`}>{nomeCompleto(u)}{!u.profilo_completo && <span className="ml-2 text-xs font-normal text-orange-700">profilo incompleto</span>}</p>
+              <p className="truncate text-sm text-slate-500">{ETICHETTA_RUOLO[u.ruolo]} · {formatEuro(u.tariffa_oraria)}/h</p>
+            </div>
+          </button>
+          {!u.attivo && <Bottone variante="secondario" className="min-h-9 shrink-0 px-3.5 text-sm md:min-h-9" onClick={() => void attiva(u)}>Attiva</Bottone>}
+        </div>
+        {modifica === u.id && <ModificaUtente utente={u} onSalvato={async () => { setModifica(null); await ricarica() }} />}
+      </Scheda>
+    </li>
+  )
 
   async function revocaInvito(id: string) {
     if (!confirm('Revocare l’invito? Il link già inviato non assegnerà più ruolo e tariffa.')) return
@@ -48,11 +84,11 @@ export default function Utenti() {
     <>
       <Intestazione
         titolo="Utenti"
-        sottotitolo={dati ? `${dati.utenti.filter((u) => u.attivo).length} attivi` : undefined}
+        sottotitolo={dati ? `${totaleAttivi} attivi${totaleNonAttivi ? ` · ${totaleNonAttivi} non attivi` : ''}${dati.inviti.length ? ` · ${dati.inviti.length === 1 ? '1 invito' : `${dati.inviti.length} inviti`} in attesa` : ''}` : undefined}
         azione={
           <div className="flex gap-2">
-            <Link to="/importa?tipo=personale" className="inline-flex min-h-11 items-center rounded-xl px-3 text-sm font-medium text-slate-700 ring-1 ring-slate-300">Importa Excel</Link>
-            <Link to="/admin/impostazioni" className="inline-flex min-h-11 items-center rounded-xl px-3 text-sm font-medium text-slate-700 ring-1 ring-slate-300">Impostazioni</Link>
+            <Link to="/importa?tipo=personale" className="premibile inline-flex min-h-10 items-center rounded-full bg-slate-200/70 px-4 text-sm font-medium text-slate-900 hover:bg-slate-200">Importa Excel</Link>
+            <Link to="/admin/impostazioni" className="premibile inline-flex min-h-10 items-center rounded-full bg-slate-200/70 px-4 text-sm font-medium text-slate-900 hover:bg-slate-200">Impostazioni</Link>
           </div>
         }
       />
@@ -92,29 +128,17 @@ export default function Utenti() {
           )}
 
           <section>
-            <h2 className="mb-2 font-semibold">Roster</h2>
+            <h2 className="mb-2 font-semibold">Roster ({attivi.length})</h2>
             <Input className="mb-3" type="search" placeholder="Cerca per nome, email o competenza" value={cerca} onChange={(e) => setCerca(e.target.value)} />
-            {filtrati.length === 0 ? (
-              <Vuoto titolo="Nessun utente trovato" />
-            ) : (
-              <ul className="space-y-2">
-                {filtrati.map((u) => (
-                  <li key={u.id}>
-                    <Scheda className={u.attivo ? '' : 'opacity-60'}>
-                      <button className="flex w-full items-center gap-3 text-left" onClick={() => setModifica(modifica === u.id ? null : u.id)} aria-expanded={modifica === u.id}>
-                        <FotoProfilo profilo={u} dimensione="h-10 w-10" />
-                        <div className="min-w-0 flex-1">
-                          <p className="truncate font-medium">{nomeCompleto(u)}{!u.profilo_completo && <span className="ml-2 text-xs font-normal text-amber-700">profilo incompleto</span>}</p>
-                          <p className="truncate text-sm text-slate-500">{ETICHETTA_RUOLO[u.ruolo]} · {formatEuro(u.tariffa_oraria)}/h{!u.attivo && ' · disattivato'}</p>
-                        </div>
-                      </button>
-                      {modifica === u.id && <ModificaUtente utente={u} onSalvato={async () => { setModifica(null); await ricarica() }} />}
-                    </Scheda>
-                  </li>
-                ))}
-              </ul>
-            )}
+            {filtrati.length === 0 ? <Vuoto titolo="Nessun utente trovato" /> : attivi.length > 0 && <ul className="space-y-2">{attivi.map(riga)}</ul>}
           </section>
+          {nonAttivi.length > 0 && (
+            <section id="non-attivi" className="mt-8 scroll-mt-20">
+              <h2 className="font-semibold">Non attivi ({nonAttivi.length})</h2>
+              <p className="mb-2 text-sm text-slate-500">Non possono accedere: chi si è registrato da solo e aspetta l’abilitazione, o chi hai disattivato.</p>
+              <ul className="space-y-2">{nonAttivi.map(riga)}</ul>
+            </section>
+          )}
         </>
       )}
     </>
