@@ -378,6 +378,69 @@ await deveFallire(C1, `insert into aziende (nome) values ('Azienda del collabora
 const azImp = (await come(R, `insert into aziende (nome, email, partita_iva) values ('Azienda Importata', 'info@importata.it', '01234567890') returning id`)).rows[0]
 azImp.id ? pass('il responsabile importa un’azienda nel CRM') : fail('import azienda da responsabile')
 
+console.log('\nLink di accettazione del preventivo:')
+{
+  const comeAnon = async (sql) => { await db.exec('set role anon'); try { return await db.query(sql) } finally { await db.exec('reset role') } }
+  const hash = async (t) => (await come(null, `select hash_token($1) h`, [t])).rows[0].h
+  await come(A, `update impostazioni set iban_pagamenti = 'IT00X0000000000000000000000', acconto_pct_default = 30, condizioni_preventivo = 'Condizioni di prova'`)
+  const pl = (await come(R, `insert into preventivi (azienda_id, titolo, note_interne) values ('${az.id}', 'Link', 'SEGRETO-INTERNO') returning id`)).rows[0].id
+  await come(R, `insert into preventivo_voci (preventivo_id, tipo, descrizione, quantita, prezzo_unitario, costo_unitario) values ('${pl}', 'servizio', 'Allestimento', 2, 500, 321.5)`)
+  await deveFallire(C1, `select * from crea_link_preventivo('${pl}')`, 'il collaboratore genera un link')
+  await deveFallire(R, `insert into link_preventivo (preventivo_id, token_hash, snapshot, snapshot_hash, scade_il) values ('${pl}', 'x', '{}', 'x', now() + interval '1 day')`, 'link inserito a mano senza passare dalla funzione')
+  const l1 = (await come(R, `select * from crea_link_preventivo('${pl}')`)).rows[0]
+  const dopo = (await come(R, `select stato, acconto_pct::float pct, acconto_importo::float imp from preventivi where id = '${pl}'`)).rows[0]
+  l1.token.length === 64 && dopo.stato === 'inviato' && dopo.pct === 30 && dopo.imp === 366
+    ? pass('link generato: bozza → inviato, acconto 30% di 1.220 € = 366 €') : fail('crea link ' + JSON.stringify({ l1, dopo }))
+  const salvato = (await come(R, `select token_hash, snapshot::text s from link_preventivo where id = '${l1.link_id}'`)).rows[0]
+  salvato.token_hash === await hash(l1.token) && !salvato.s.includes(l1.token) ? pass('in database solo l’hash del token') : fail('token salvato in chiaro')
+  ;!/costo|margine|note_interne|SEGRETO-INTERNO|321/.test(salvato.s) ? pass('lo snapshot per il cliente non contiene costi, margine né note interne') : fail('snapshot espone dati interni: ' + salvato.s)
+  await deveFallire(R, `update link_preventivo set snapshot = '{}' where id = '${l1.link_id}'`, 'modifica dello snapshot da parte dello staff')
+  try { const r = await comeAnon(`select count(*)::int n from link_preventivo`); r.rows[0].n === 0 ? pass('lettura anonima dei link: nessuna riga') : fail('anonimo legge i link') } catch { pass('lettura anonima dei link → bloccata') }
+  try { await comeAnon(`select preventivo_pubblico('x')`); fail('anonimo chiama preventivo_pubblico') } catch { pass('anonimo non chiama le funzioni pubbliche direttamente (solo la Edge Function)') }
+  await deveFallire(C1, `select rispondi_preventivo('${await hash(l1.token)}', 'accettato', 'Mario Rossi', 'm@x.it', 'f.png')`, 'utente autenticato chiama rispondi_preventivo')
+  const vista = (await come(null, `select preventivo_pubblico($1) j`, [await hash(l1.token)])).rows[0].j
+  vista.stato === 'attivo' && vista.snapshot.totali.totale == 1220 && vista.snapshot.voci.length === 1 && vista.snapshot.pagamento.iban
+    ? pass('la pagina pubblica riceve voci, totale e coordinate di pagamento') : fail('vista pubblica ' + JSON.stringify(vista))
+
+  const l2 = (await come(R, `select * from crea_link_preventivo('${pl}', 50)`)).rows[0]
+  const vecchio = (await come(null, `select preventivo_pubblico($1) j`, [await hash(l1.token)])).rows[0].j
+  vecchio.stato === 'revocato' && !vecchio.snapshot ? pass('rigenerare revoca il link precedente') : fail('vecchio link ' + JSON.stringify(vecchio))
+  const conVecchio = (await come(null, `select rispondi_preventivo($1, 'accettato', 'Mario Rossi', 'm@x.it', 'f.png') j`, [await hash(l1.token)])).rows[0].j
+  conVecchio.ok === false ? pass('con il link revocato non si accetta') : fail('accettato con link revocato')
+  await deveFallire(null, `select rispondi_preventivo('${await hash(l2.token)}', 'accettato', 'Mario Rossi', 'm@x.it', null)`, 'accettazione senza firma')
+  const ok = (await come(null, `select rispondi_preventivo($1, 'accettato', 'Mario Rossi', 'Mario@X.it', 'abc/f.png', null, '1.2.3.4', 'Test') j`, [await hash(l2.token)])).rows[0].j
+  const stato = (await come(null, `select p.stato, p.data_esito, a.stato_pipeline, (select importo::float from richieste_pagamento where preventivo_id = p.id and tipo = 'acconto') acc,
+    (select count(*)::int from notifiche where chiave = 'esito-link:${l2.link_id}') nn, (select email_firmatario from accettazioni_preventivo where preventivo_id = p.id) em
+    from preventivi p join aziende a on a.id = p.azienda_id where p.id = '${pl}'`)).rows[0]
+  ok.ok && stato.stato === 'accettato' && stato.data_esito && stato.stato_pipeline === 'cliente_attivo' && stato.acc === 610 && stato.nn >= 2 && stato.em === 'mario@x.it'
+    ? pass('accettazione: preventivo accettato, pipeline aggiornata, acconto 610 € in attesa, staff notificato') : fail('accettazione ' + JSON.stringify({ ok, stato }))
+  const doppia = (await come(null, `select rispondi_preventivo($1, 'rifiutato', 'Altro', null, null) j`, [await hash(l2.token)])).rows[0].j
+  doppia.ok === false && doppia.stato === 'accettato' ? pass('seconda risposta sullo stesso link rifiutata') : fail('doppia risposta ' + JSON.stringify(doppia))
+  await deveFallire(null, `update accettazioni_preventivo set nome_firmatario = 'Falso'`, 'modifica dell’accettazione firmata')
+  await deveFallire(A, `delete from preventivi where id = '${pl}'`, 'eliminazione di un preventivo firmato dal cliente')
+  await come(C1, `update richieste_pagamento set stato = 'pagata'`)
+  ;(await come(null, `select stato from richieste_pagamento where preventivo_id = '${pl}'`)).rows[0].stato === 'in_attesa' ? pass('il collaboratore non segna pagato un acconto') : fail('collaboratore segna pagato')
+  await come(R, `update richieste_pagamento set stato = 'pagata' where preventivo_id = '${pl}'`)
+  const pagata = (await come(R, `select pagata_il, registrata_da from richieste_pagamento where preventivo_id = '${pl}'`)).rows[0]
+  pagata.pagata_il && pagata.registrata_da === R ? pass('bonifico ricevuto: data e chi l’ha registrato') : fail('pagata ' + JSON.stringify(pagata))
+
+  const ps = (await come(R, `insert into preventivi (azienda_id, titolo) values ('${az.id}', 'Scade') returning id`)).rows[0].id
+  await come(R, `insert into preventivo_voci (preventivo_id, descrizione, quantita, ore, prezzo_unitario) values ('${ps}', 'Camerieri', 2, 5, 20)`)
+  const l3 = (await come(R, `select * from crea_link_preventivo('${ps}', 0)`)).rows[0]
+  const mod = (await come(null, `select richiedi_modifiche_preventivo($1, 'Anna', 'Si può spostare alle 20?') j`, [await hash(l3.token)])).rows[0].j
+  const nMod = (await come(null, `select count(*)::int n from notifiche where chiave like 'modifica-link:${l3.link_id}:%'`)).rows[0].n
+  mod.ok && nMod >= 2 ? pass('richiesta di modifica notificata allo staff, preventivo resta inviato') : fail('richiesta modifiche')
+  await come(null, `update link_preventivo set scade_il = now() - interval '1 minute' where id = '${l3.link_id}'`)
+  const scaduto = (await come(null, `select preventivo_pubblico($1) j`, [await hash(l3.token)])).rows[0].j
+  const rispScaduto = (await come(null, `select rispondi_preventivo($1, 'accettato', 'Anna Bianchi', 'a@x.it', 'f.png') j`, [await hash(l3.token)])).rows[0].j
+  scaduto.stato === 'scaduto' && rispScaduto.ok === false ? pass('link scaduto: si vede ma non si accetta') : fail('scaduto ' + JSON.stringify({ scaduto, rispScaduto }))
+  const l4 = (await come(R, `select * from crea_link_preventivo('${ps}', 0)`)).rows[0]
+  await come(R, `update preventivi set stato = 'bozza' where id = '${ps}'`)
+  ;(await come(null, `select preventivo_pubblico($1) j`, [await hash(l4.token)])).rows[0].j.stato === 'revocato'
+    ? pass('riportare in bozza revoca il link aperto') : fail('bozza non revoca il link')
+  ;(await come(null, `select count(*)::int n from richieste_pagamento where preventivo_id = '${ps}'`)).rows[0].n === 0 ? pass('acconto 0%: nessuna richiesta di pagamento') : fail('acconto 0')
+}
+
 console.log('\nScript DEMO commerciale:')
 try {
   const seed = readFileSync(join(dir, '..', 'seed-demo-fase3.sql'), 'utf8')
