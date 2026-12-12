@@ -1,31 +1,30 @@
 @import 'tailwindcss';
-@import '@fontsource-variable/plus-jakarta-sans';
-@import '@fontsource/instrument-serif/latin-400-italic.css';
+@import '@fontsource-variable/inter/opsz.css';
 
 /*
- * Stile "La sala apparecchiata" (vedi DESIGN.md): fondo lino, schede bianche,
- * neutri caldi al posto dell'ardesia fredda e bordeaux come unico colore d'azione.
- * Le scale slate e brand sono ridefinite qui, così tutta l'app cambia da un punto solo.
+ * Stile "Strumento di lavoro" (vedi DESIGN.md), sul modello delle app di lavoro di oggi:
+ * Inter, grigi neutri, superfici piatte separate da una linea sottile, angoli piccoli,
+ * colore solo dove c'è un'informazione e il bordeaux sulle azioni.
+ * Le scale slate e brand, gli angoli e le ombre sono ridefiniti qui:
+ * tutta l'app cambia da un punto solo.
  */
 @theme {
-  --font-sans: 'Plus Jakarta Sans Variable', ui-sans-serif, system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;
-  /* Solo per le parole d'accento in corsivo (titoli delle aperture) */
-  --font-serif: 'Instrument Serif', ui-serif, Georgia, serif;
+  --font-sans: 'Inter Variable', ui-sans-serif, system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;
 
-  /* Neutri caldi: lino, cuciture, inchiostro */
-  --color-slate-50: #faf8f5;
-  --color-slate-100: #f3efea;
-  --color-slate-200: #e8e2da;
-  --color-slate-300: #d3cac0;
-  --color-slate-400: #9c928a;
-  --color-slate-500: #6e655e;
-  --color-slate-600: #5f5650;
-  --color-slate-700: #463f3a;
-  --color-slate-800: #2e2824;
-  --color-slate-900: #1f1a17;
-  --color-slate-950: #15110f;
+  /* Grigi neutri, appena freddi */
+  --color-slate-50: #f7f7f8;
+  --color-slate-100: #efeff1;
+  --color-slate-200: #e3e3e6;
+  --color-slate-300: #cfcfd4;
+  --color-slate-400: #9a9aa2;
+  --color-slate-500: #6c6c75;
+  --color-slate-600: #56565e;
+  --color-slate-700: #3d3d44;
+  --color-slate-800: #27272c;
+  --color-slate-900: #18181b;
+  --color-slate-950: #0d0d0f;
 
-  /* Bordeaux */
+  /* Bordeaux: il colore del marchio, solo su azioni e dati principali */
   --color-brand-50: #fbf4f5;
   --color-brand-100: #f6e9ec;
   --color-brand-200: #edd0d7;
@@ -33,14 +32,62 @@
   --color-brand-600: #7a1f33;
   --color-brand-700: #5e1626;
   --color-brand-800: #4a1220;
+
+  /* Angoli piccoli e precisi: le classi arrotondate esistenti si stringono da sole */
+  --radius-md: 0.375rem;
+  --radius-lg: 0.5rem;
+  --radius-xl: 0.5rem;
+  --radius-2xl: 0.625rem;
+  --radius-3xl: 0.75rem;
+
+  /* Niente ombre sulle cose ferme: solo menu e finestre che galleggiano */
+  --shadow-sm: none;
+  --shadow: none;
+  --shadow-md: none;
+  --shadow-lg: 0 8px 24px -8px rgb(13 13 15 / 0.18), 0 0 0 1px rgb(13 13 15 / 0.06);
+  --shadow-xl: 0 12px 32px -10px rgb(13 13 15 / 0.22), 0 0 0 1px rgb(13 13 15 / 0.06);
+  --shadow-2xl: 0 16px 48px -12px rgb(13 13 15 / 0.28), 0 0 0 1px rgb(13 13 15 / 0.06);
+}
+
+/*
+ * Tema scuro: gli stessi nomi di colore, valori rovesciati.
+ * Si applica a un contenitore (es. le pagine di accesso) e tutto ciò che c'è dentro si adegua.
+ */
+.tema-scuro {
+  color-scheme: dark;
+  --color-white: #16161a;
+  --color-slate-50: #101013;
+  --color-slate-100: #1d1d22;
+  --color-slate-200: #2a2a30;
+  --color-slate-300: #3a3a42;
+  --color-slate-400: #6f6f79;
+  --color-slate-500: #8e8e98;
+  --color-slate-600: #a6a6af;
+  --color-slate-700: #c4c4cb;
+  --color-slate-800: #dcdce1;
+  --color-slate-900: #f1f1f3;
+  --color-slate-950: #fafafa;
+  --color-brand-50: #2a1218;
+  --color-brand-100: #3a1720;
+  --color-brand-700: #e6a3b2;
+  background-color: #0b0b0d;
+  color: var(--color-slate-900);
 }
 
 html {
   -webkit-tap-highlight-color: transparent;
+  font-feature-settings: 'cv11', 'ss01';
 }
 
 body {
-  @apply bg-slate-50 text-slate-900 antialiased;
+  @apply bg-white text-slate-900 antialiased;
+  font-size: 15px;
+}
+
+h1,
+h2,
+h3 {
+  letter-spacing: -0.015em;
 }
 
 ::selection {
@@ -72,89 +119,19 @@ select,
 textarea {
   font-size: 16px; /* evita lo zoom automatico su iOS */
 }
-
-/*
- * Aperture con la sala 3D (accesso): i colori seguono la luce della sala.
- * --k va da 0 (pranzo, sala chiara) a 1 (cena, sala scura) e lo aggiorna la scena stessa.
- */
-.vetrina {
-  --k: 0;
-  background: color-mix(in oklab, #efe6da calc((1 - var(--k)) * 100%), #1c1311);
-}
-.vetrina-sfondo {
-  /* Si vede finché three.js non è pronto, o se il dispositivo non ha WebGL */
-  background:
-    radial-gradient(120% 80% at 70% 30%, color-mix(in oklab, #fff8ef calc((1 - var(--k)) * 100%), #4a2a24) 0%, transparent 60%),
-    color-mix(in oklab, #efe6da calc((1 - var(--k)) * 100%), #1c1311);
-}
-.vetrina-velo {
-  /* Protegge il testo senza spegnere la sala: in alto sul telefono, a sinistra sugli schermi larghi */
-  background: linear-gradient(180deg,
-    color-mix(in oklab, #f6efe6 calc((1 - var(--k)) * 100%), #120c0b) 0%,
-    color-mix(in oklab, rgb(246 239 230 / 0.55) calc((1 - var(--k)) * 100%), rgb(18 12 11 / 0.6)) 38%,
-    transparent 62%);
-}
 @media (min-width: 768px) {
-  .vetrina-velo {
-    background: linear-gradient(90deg,
-      color-mix(in oklab, rgb(246 239 230 / 0.92) calc((1 - var(--k)) * 100%), rgb(18 12 11 / 0.85)) 0%,
-      color-mix(in oklab, rgb(246 239 230 / 0.45) calc((1 - var(--k)) * 100%), rgb(18 12 11 / 0.35)) 45%,
-      transparent 70%);
+  input,
+  select,
+  textarea {
+    font-size: 14px;
   }
 }
-.vetrina-testo {
-  color: color-mix(in oklab, #1f1a17 calc((1 - var(--k)) * 100%), #fbf4ef);
-}
-.vetrina-tenue {
-  color: color-mix(in oklab, #5f5650 calc((1 - var(--k)) * 100%), #d9c8bd);
-}
 
-/* Fondo dell'app: lino con due aloni caldi fermi, così vetro e schede hanno profondità */
-body {
-  background:
-    radial-gradient(60rem 40rem at 100% -10%, rgb(160 52 77 / 0.07), transparent 60%),
-    radial-gradient(50rem 36rem at -10% 110%, rgb(200 162 79 / 0.08), transparent 60%),
-    var(--color-slate-50);
-  background-attachment: fixed;
-}
-
-/* Barra di navigazione sospesa sopra la "home bar" degli iPhone */
-.barra-vetro {
-  bottom: calc(env(safe-area-inset-bottom) + 0.6rem);
-}
-
-/* Schede con profondità: inclinazione verso il puntatore (vedi useInclinazione) e riflesso */
-[data-inclina] {
-  transform: perspective(900px) rotateX(var(--rx, 0deg)) rotateY(var(--ry, 0deg));
-  transition: transform 0.45s cubic-bezier(0.2, 0.7, 0.2, 1), box-shadow 0.45s, background-color 0.15s;
-}
-[data-inclina][data-inclinata] {
-  transition: transform 0.12s ease-out, box-shadow 0.3s, background-color 0.15s;
-  box-shadow: 0 14px 30px -12px rgb(31 26 23 / 0.22);
-}
-[data-inclina]::after {
-  content: '';
-  position: absolute;
-  inset: 0;
-  border-radius: inherit;
-  pointer-events: none;
-  opacity: 0;
-  transition: opacity 0.3s;
-  background: radial-gradient(18rem circle at var(--mx, 50%) var(--my, 50%), rgb(255 255 255 / 0.55), transparent 45%);
-  mix-blend-mode: soft-light;
-}
-[data-inclina][data-inclinata]::after {
-  opacity: 1;
-}
-/* Sul telefono: la scheda si abbassa sotto il dito */
-[data-inclina]:active {
-  transform: perspective(900px) translateZ(-18px);
-  transition-duration: 0.08s;
-}
-@media (prefers-reduced-motion: reduce) {
-  [data-inclina],
-  [data-inclina]:active {
-    transform: none;
-    transition: background-color 0.15s;
-  }
+/* Puntino di stato prima di un'etichetta (eventi, turni, copertura) */
+.puntino {
+  display: inline-block;
+  width: 0.5rem;
+  height: 0.5rem;
+  border-radius: 9999px;
+  flex-shrink: 0;
 }

@@ -279,7 +279,7 @@ export default function SopralluogoDettaglio() {
       <div className="mb-4 flex flex-wrap gap-2">
         <Link
           to={`/preventivi/nuovo?sopralluogo=${id}${form.azienda_id ? `&azienda=${form.azienda_id}` : ''}`}
-          className={`inline-flex min-h-10 items-center rounded-xl bg-slate-900 px-4 text-sm font-medium text-white ${modificato ? 'pointer-events-none opacity-50' : ''}`}
+          className={`inline-flex min-h-10 items-center rounded-lg bg-brand-600 px-3.5 text-sm font-medium text-white hover:bg-brand-700 ${modificato ? 'pointer-events-none opacity-50' : ''}`}
         >
           Crea preventivo
         </Link>

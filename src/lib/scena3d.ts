@@ -720,8 +720,8 @@ const chiaveOggetto = (o: Oggetto, altezza: number) => `${o.tipo}|${o.sedie ?? '
 // ---------------------------------------------------------------------------
 // Scena
 // ---------------------------------------------------------------------------
-/** Tutti i materiali degli arredi: usati dall'editor e dalla sala di vetrina (login, Home). */
-export function creaMateriali(): Record<Materiale, THREE.MeshStandardMaterial> {
+/** Tutti i materiali degli arredi dell'editor. */
+function creaMateriali(): Record<Materiale, THREE.MeshStandardMaterial> {
   const tovaglia = mat('#fbfaf7', 0.95)
   const materiali: Record<Materiale, THREE.MeshStandardMaterial> = {
     tovaglia,
@@ -788,13 +788,6 @@ export function creaMateriali(): Record<Materiale, THREE.MeshStandardMaterial> {
   materiali.siepe.color.set('#ffffff')
   return materiali
 }
-
-/** Le parti (geometria + materiale) di un arredo del catalogo, come nell'editor. */
-export function partiArredo(o: Oggetto, altezzaPareti = 3): Parte[] {
-  return costruisciParti(o, altezzaPareti)
-}
-
-export type { Parte, Materiale }
 
 export class Scena3D {
   private renderer: THREE.WebGLRenderer

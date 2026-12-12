@@ -5,57 +5,51 @@ colors:
   bordeaux: "#7A1F33"
   bordeaux-deep: "#5E1626"
   bordeaux-soft: "#F6E9EC"
-  linen: "#FAF8F5"
-  tablecloth: "#FFFFFF"
-  ink: "#1F1A17"
-  ink-muted: "#5F5650"
-  seam: "#E8E2DA"
-  seam-strong: "#D3CAC0"
-  sage-ok: "#2F6B4F"
-  sage-ok-soft: "#E6F1EA"
-  amber-wait: "#8A5410"
-  amber-wait-soft: "#FBF1DF"
-  wine-alert: "#9B2C2C"
-  wine-alert-soft: "#FBE9E7"
-  slate-busy: "#2F5D7C"
+  canvas: "#FFFFFF"
+  sidebar: "#F7F7F8"
+  ink: "#18181B"
+  ink-muted: "#6C6C75"
+  line: "#E3E3E6"
+  line-strong: "#CFCFD4"
+  ok: "#10B981"
+  wait: "#F59E0B"
+  wait-text: "#B45309"
+  alert: "#EF4444"
+  night: "#0B0B0D"
 typography:
   headline:
-    fontFamily: "Plus Jakarta Sans, ui-sans-serif, system-ui, sans-serif"
-    fontSize: "1.5rem"
-    fontWeight: 650
+    fontFamily: "Inter Variable, ui-sans-serif, system-ui, sans-serif"
+    fontSize: "1.375rem"
+    fontWeight: 600
     lineHeight: 1.2
-    letterSpacing: "-0.01em"
+    letterSpacing: "-0.015em"
   title:
-    fontFamily: "Plus Jakarta Sans, ui-sans-serif, system-ui, sans-serif"
-    fontSize: "1.0625rem"
+    fontFamily: "Inter Variable, ui-sans-serif, system-ui, sans-serif"
+    fontSize: "0.875rem"
     fontWeight: 600
     lineHeight: 1.3
   body:
-    fontFamily: "Plus Jakarta Sans, ui-sans-serif, system-ui, sans-serif"
-    fontSize: "1rem"
+    fontFamily: "Inter Variable, ui-sans-serif, system-ui, sans-serif"
+    fontSize: "0.9375rem"
     fontWeight: 400
     lineHeight: 1.5
-  body-small:
-    fontFamily: "Plus Jakarta Sans, ui-sans-serif, system-ui, sans-serif"
-    fontSize: "0.875rem"
-    fontWeight: 400
-    lineHeight: 1.45
   label:
-    fontFamily: "Plus Jakarta Sans, ui-sans-serif, system-ui, sans-serif"
-    fontSize: "0.75rem"
-    fontWeight: 600
+    fontFamily: "Inter Variable, ui-sans-serif, system-ui, sans-serif"
+    fontSize: "0.8125rem"
+    fontWeight: 500
     lineHeight: 1.3
-    letterSpacing: "0.02em"
   figure:
-    fontFamily: "Plus Jakarta Sans, ui-sans-serif, system-ui, sans-serif"
-    fontSize: "1.5rem"
+    fontFamily: "Inter Variable, ui-sans-serif, system-ui, sans-serif"
+    fontSize: "1.625rem"
     fontWeight: 600
-    lineHeight: 1.1
+    lineHeight: 1.15
+    letterSpacing: "-0.015em"
     fontFeature: "\"tnum\" 1"
 rounded:
-  sm: "8px"
-  md: "12px"
-  lg: "16px"
+  sm: "6px"
+  md: "8px"
+  lg: "10px"
+  xl: "12px"
   pill: "9999px"
 spacing:
   xs: "4px"
@@ -67,203 +61,138 @@ spacing:
 components:
   button-primary:
     backgroundColor: "{colors.bordeaux}"
-    textColor: "{colors.tablecloth}"
+    textColor: "{colors.canvas}"
     rounded: "{rounded.md}"
-    padding: "0 20px"
-    height: "48px"
+    padding: "0 14px"
+    height: "44px (36px da computer)"
   button-primary-hover:
     backgroundColor: "{colors.bordeaux-deep}"
   button-secondary:
-    backgroundColor: "{colors.tablecloth}"
+    backgroundColor: "{colors.canvas}"
     textColor: "{colors.ink}"
+    border: "1px {colors.line}"
     rounded: "{rounded.md}"
-    padding: "0 20px"
-    height: "48px"
-  button-quiet:
-    backgroundColor: "transparent"
-    textColor: "{colors.bordeaux}"
-    rounded: "{rounded.md}"
-    padding: "0 12px"
-    height: "44px"
   input:
-    backgroundColor: "{colors.tablecloth}"
+    backgroundColor: "{colors.canvas}"
     textColor: "{colors.ink}"
+    border: "1px {colors.line}"
     rounded: "{rounded.md}"
-    padding: "0 12px"
-    height: "48px"
+    height: "44px (36px da computer)"
   card:
-    backgroundColor: "{colors.tablecloth}"
-    textColor: "{colors.ink}"
+    backgroundColor: "{colors.canvas}"
+    border: "1px {colors.line}"
     rounded: "{rounded.lg}"
     padding: "16px"
-  area-tile:
-    backgroundColor: "{colors.tablecloth}"
+  status-chip:
+    backgroundColor: "{colors.canvas}"
     textColor: "{colors.ink}"
-    rounded: "{rounded.lg}"
-    padding: "12px"
-  chip-status-ok:
-    backgroundColor: "{colors.sage-ok-soft}"
-    textColor: "{colors.sage-ok}"
+    border: "1px {colors.line}"
+    dot: "6px, colore dello stato"
     rounded: "{rounded.pill}"
-    padding: "2px 10px"
-  chip-status-wait:
-    backgroundColor: "{colors.amber-wait-soft}"
-    textColor: "{colors.amber-wait}"
-    rounded: "{rounded.pill}"
-    padding: "2px 10px"
-  chip-status-alert:
-    backgroundColor: "{colors.wine-alert-soft}"
-    textColor: "{colors.wine-alert}"
-    rounded: "{rounded.pill}"
-    padding: "2px 10px"
-  nav-bottom-active:
-    backgroundColor: "{colors.bordeaux-soft}"
-    textColor: "{colors.bordeaux}"
-    rounded: "{rounded.pill}"
+  nav-active:
+    backgroundColor: "{colors.line}"
+    textColor: "{colors.ink}"
+    rounded: "{rounded.md}"
 ---
 
-<!-- Stile scelto il 25/10/2026 ("la sala apparecchiata", componenti leggeri, bordeaux, tutto senza grazie) e applicato al codice: neutri caldi e bordeaux sono definiti in src/index.css come scale slate e brand di Tailwind. -->
+<!-- Stile scelto il 12/12/2026 sul modello di Linear (scelta di Ion): "strumento di lavoro". Sostituisce "la sala apparecchiata". Colori, angoli e ombre sono definiti in src/index.css come scale slate e brand di Tailwind, così tutta l'app cambia da un punto solo. -->
 
 # Design System: Gestionale Eventi
 
 ## Overview
 
-**Creative North Star: "La sala apparecchiata"**
+**Creative North Star: "Lo strumento di lavoro"**
 
-L’app deve somigliare a una sala pronta un’ora prima degli ospiti: tovaglie stese, ogni cosa al suo posto, nessun oggetto di troppo. Lo sfondo è un lino caldo, le schede sono tovaglie bianche appena separate da una cucitura sottile, e il bordeaux compare come il vino nei calici: poco, dove conta. L’eleganza viene dall’ordine e dallo spazio, non dalla decorazione.
-
-È uno strumento di lavoro (modalità Operate): si usa col pollice, in piedi, spesso all’aperto o in una location semivuota. Per questo la raffinatezza resta sotto la leggibilità: testi scuri e caldi, contrasto pieno, aree da toccare grandi anche quando sembrano leggere. Lo stato di ogni cosa (confermato, in attesa, mancante) si legge prima di aprirla, sempre con una parola accanto al colore.
-
-Ogni area dell’app tiene la sua icona e la sua tinta, ma in versione tenue: le tinte riconoscono, il bordeaux comanda.
+L’app deve sembrare uno strumento di oggi, come le migliori app di lavoro: veloce, nitida, senza niente di troppo. Fondo bianco, grigi neutri, superfici piatte separate da una linea sottile, testo piccolo e preciso. Il colore compare solo dove dice qualcosa: il bordeaux sulle azioni, un puntino verde, ambra o rosso sugli stati.
 
 **Key Characteristics:**
-- Fondo lino caldo, schede bianche, cuciture sottili al posto di ombre e anelli.
-- Un solo colore d’azione, il bordeaux; tinte delle aree tenui e mai in competizione.
-- Un solo carattere senza grazie in tutta l’app, con pesi misurati.
-- Componenti leggeri ma con aree da toccare di almeno 44 px.
-- Stati sempre con parola + colore, mai solo colore.
+- Inter come unico carattere, titoli compatti con spaziatura leggermente stretta.
+- Grigi neutri (non caldi), fondo bianco, barra laterale grigio chiarissimo.
+- Linea di 1 px al posto di ombre; ombre solo su menu e finestre che galleggiano.
+- Angoli piccoli (6–12 px).
+- Icone grigie, senza riquadri colorati.
+- Stati come puntino colorato più testo neutro.
+- Movimenti brevi (0,2–0,35 s), mai decorativi.
 
 ## Colors
 
-Una tavolozza da sala: lino, tovaglia bianca, inchiostro caldo e un bordeaux da vino rosso, con tre colori di stato presi dalla stessa famiglia calda.
-
 ### Primary
-- **Bordeaux** (#7A1F33): pulsante principale di ogni schermata, pulsante + della barra in basso, voce attiva della navigazione, link d’azione. Bianco su bordeaux supera ampiamente il contrasto AA.
-- **Bordeaux scuro** (#5E1626): stato premuto e hover del pulsante principale.
-- **Bordeaux velato** (#F6E9EC): fondo della voce attiva nella barra in basso e della selezione; mai come fondo di grandi superfici.
+- **Bordeaux** (#7A1F33): pulsanti principali, il “+” della barra, il marchio. Mai su fondi grandi.
+- **Bordeaux scuro** (#5E1626): pulsanti al passaggio del mouse, link.
 
 ### Neutral
-- **Lino** (#FAF8F5): fondo di tutte le pagine.
-- **Tovaglia** (#FFFFFF): schede, campi, barra superiore e inferiore.
-- **Inchiostro** (#1F1A17): titoli e testo principale.
-- **Inchiostro tenue** (#5F5650): testo secondario, date, descrizioni sotto i titoli (contrasto ≥ 4.5:1 sul lino).
-- **Cucitura** (#E8E2DA): bordo di schede e separatori.
-- **Cucitura marcata** (#D3CAC0): bordo dei campi e dei pulsanti secondari.
+- **Bianco** (#FFFFFF): fondo delle pagine e delle schede.
+- **Grigio barra** (#F7F7F8): barra laterale, stati vuoti.
+- **Inchiostro** (#18181B): testo principale.
+- **Inchiostro tenue** (#6C6C75): etichette, date, descrizioni.
+- **Linea** (#E3E3E6): bordi di schede, campi, separatori.
 
 ### Stati
-- **Salvia** (#2F6B4F su #E6F1EA): confermato, coperto, caricato, tutto in ordine.
-- **Ambra** (#8A5410 su #FBF1DF): da confermare, in attesa, mancano persone.
-- **Vino** (#9B2C2C su #FBE9E7): rifiutato, scaduto, non disponibile, errori.
-- **Ardesia** (#2F5D7C): impegnato in un altro evento (griglia del personale), con testo bianco.
+- **Verde** (#10B981): confermato, coperto, tutto in ordine.
+- **Ambra** (#F59E0B, testo #B45309): da confermare, posti scoperti, cose da fare.
+- **Rosso** (#EF4444): rifiutato, errore.
 
 ### Named Rules
-**The Wine Glass Rule.** Il bordeaux è il vino nel calice: occupa meno del 10% di una schermata. Un solo pulsante bordeaux per schermata; il resto è secondario o tranquillo.
-
-**The Word-With-Color Rule.** Ogni stato colorato porta la sua parola (“Confermato”, “Mancano 4”, “Non disp.”). Il colore conferma, la parola informa.
-
-**The Quiet Tint Rule.** Le tinte delle aree (eventi, personale, sopralluoghi, preventivi…) restano su fondi pallidi dietro le icone; non diventano mai pulsanti, testi lunghi o fondi di sezione.
+**Colore sui dati, non sulla cornice.** Barra laterale, intestazioni e schede restano grigie. Il colore va sul numero che chiede attenzione, sul puntino di stato e sull’azione principale.
 
 ## Typography
 
-**Display Font:** nessuno distinto: i titoli usano lo stesso carattere.
-**Body Font:** Plus Jakarta Sans (con ui-sans-serif, system-ui)
-
-**Character:** un senza grazie con aperture morbide e un tocco caldo, leggibile a 12 px sul telefono e composto ai titoli. È caricato nell’app con @fontsource-variable/plus-jakarta-sans (licenza OFL).
+**Font:** Inter Variable (con ui-sans-serif, system-ui). Un solo carattere.
 
 ### Hierarchy
-- **Headline** (650, 1.5rem, 1.2): titolo della pagina, uno per schermata.
-- **Title** (600, 1.0625rem, 1.3): titolo di sezione e di scheda (“Squadra”, “Da fare”, nome dell’evento in elenco).
-- **Body** (400, 1rem, 1.5): testo dei campi e contenuto principale.
-- **Body small** (400, 0.875rem, 1.45): descrizioni, date, righe secondarie.
-- **Label** (600, 0.75rem, +0.02em): etichette della barra in basso, chip di stato, intestazioni di gruppo. Minimo 12 px.
-- **Figure** (600, 1.5rem, cifre tabulari): numeri di riepilogo (ore, compensi, posti scoperti).
-
-### Named Rules
-**The Twelve Floor Rule.** Nessun testo sotto i 12 px, nemmeno etichette o note.
-
-**The Tabular Money Rule.** Euro, ore e conteggi usano cifre tabulari, così le colonne si allineano.
+- **Titolo di pagina:** 22 px, semibold, −0,015em.
+- **Titolo di sezione:** 14 px, semibold.
+- **Testo:** 15 px (14 px nei campi da computer, 16 px sul telefono per evitare lo zoom di iOS).
+- **Etichetta:** 13 px, medium, inchiostro tenue, in minuscolo normale (niente maiuscoletto spaziato).
+- **Numero:** 26 px, semibold, cifre tabellari.
 
 ## Layout
 
-Una colonna sul telefono (margini laterali 16 px), contenuto al massimo 768 px su schermi larghi con la barra laterale a sinistra (256 px). Ritmo su scala 4/8: 8 px dentro i gruppi, 12–16 px tra elementi, 24 px tra sezioni. Più spazio sopra un titolo di sezione che sotto. La barra in basso del telefono è fissa con 5 posti e il pulsante + al centro; il contenuto lascia 112 px liberi in fondo. Le griglie di riquadri sono a 3 colonne in Home e a 2 colonne negli strumenti dell’evento.
+Barra laterale fissa di 240 px da computer, contenuto al centro largo al massimo 768 px. Sul telefono: barra in alto con il marchio e barra in basso piatta con cinque voci e il “+” al centro.
 
 ## Elevation & Depth
 
-Piatta per scelta: la profondità viene dal contrasto lino/tovaglia e da una cucitura di 1 px, non dalle ombre. Un’ombra morbida compare solo su ciò che galleggia sopra la pagina.
-
-### Shadow Vocabulary
-- **Foglio** (`box-shadow: 0 12px 32px rgba(31, 26, 23, 0.16)`): pannello “Crea nuovo”, finestre e menu sovrapposti.
-- **Pulsante +** (`box-shadow: 0 6px 16px rgba(122, 31, 51, 0.28)`): solo il pulsante + della barra in basso.
-
-### Named Rules
-**The Flat Tablecloth Rule.** Schede e riquadri non hanno ombra a riposo. Se serve distinguere, si usa la cucitura o un fondo più chiaro, mai un’ombra in più.
+Piatta. Le superfici si separano con una linea di 1 px o con un gradino di grigio. Le ombre (`shadow-lg`, `shadow-xl`, `shadow-2xl`) restano solo per menu, fogli e finestre che stanno sopra la pagina. Niente vetro smerigliato, niente sfumature.
 
 ## Shapes
 
-Angoli morbidi ma non gonfi: 12 px per pulsanti e campi, 16 px per schede e riquadri, pillola per chip di stato e voce attiva della navigazione. Bordi sempre di 1 px; nessun bordo colorato laterale. Le icone sono disegnate a tratto (1.8 px, estremità arrotondate) in un solo stile in tutta l’app; niente emoji al posto delle icone nell’interfaccia.
+Pulsanti e campi 8 px, schede 10–12 px, chip di stato a pillola.
 
 ## Components
 
 ### Buttons
-- **Shape:** angoli morbidi (12 px), altezza 48 px (44 px per i pulsanti tranquilli).
-- **Primary:** bordeaux con testo bianco, peso 600; uno per schermata.
-- **Hover / Focus:** bordeaux scuro; anello di focus 2 px bordeaux con 2 px di distacco.
-- **Secondary:** tovaglia con cucitura marcata e testo inchiostro.
-- **Quiet:** solo testo bordeaux, per azioni accessorie (“Clienti →”, “Turni e ore →”), sempre con area da toccare di 44 px.
+- **Principale:** bordeaux pieno, testo bianco, 44 px sul telefono e 36 px da computer, angoli 8 px.
+- **Secondario:** bianco con linea grigia.
+- **Fantasma:** solo testo grigio, fondo grigio al passaggio.
 
-### Chips
-- **Style:** pillola, fondo tenue e testo scuro della stessa famiglia (salvia, ambra, vino), etichetta da 12 px.
-- **State:** solo stato, mai azione; i contatori in evidenza sui riquadri usano ambra scura con testo bianco.
+### Status chip
+Pillola bianca con linea grigia, puntino colorato di 6 px e testo neutro (`BadgeTurno`, `BadgeEvento`).
 
-### Cards / Containers
-- **Corner Style:** 16 px.
-- **Background:** tovaglia su lino.
-- **Shadow Strategy:** nessuna (vedi The Flat Tablecloth Rule).
-- **Border:** cucitura 1 px.
-- **Internal Padding:** 16 px; mai schede dentro schede.
+### Cards
+Bianco, linea di 1 px, angoli 10 px. Al passaggio del mouse il fondo diventa grigio chiarissimo.
 
-### Inputs / Fields
-- **Style:** tovaglia, cucitura marcata 1 px, 12 px, altezza 48 px, testo a 16 px (evita lo zoom su iPhone).
-- **Focus:** bordo bordeaux 2 px.
-- **Error / Disabled:** bordo e messaggio vino; disabilitato su lino con testo tenue.
+### Numeri del giorno
+Una sola fascia divisa in celle (`RigaNumeri` nella Home): etichetta piccola sopra, numero grande sotto. Il numero che chiede attenzione è ambra con un puntino.
 
 ### Navigation
-- **Barra in basso (telefono):** tovaglia, 5 posti, etichette da 12 px; voce attiva con pillola bordeaux velato e icona bordeaux; pulsante + bordeaux al centro, sollevato.
-- **Barra laterale (computer):** gruppi con intestazione da 12 px in inchiostro tenue; voce attiva con fondo inchiostro e testo bianco; ogni voce con la sua icona in tinta tenue.
+Voci della barra laterale alte 32 px, testo 13 px; quella attiva ha un fondo grigio, senza colore. Titoli dei gruppi in minuscolo normale.
 
-### Area Tile
-Il riquadro d’area è il componente che definisce l’app: tovaglia, cucitura, icona tenue in alto a sinistra, nome dell’area in basso, eventuale contatore in alto a destra (ambra scura se chiede attenzione). Si usa in Home, in “Tutte le aree” e negli strumenti dell’evento.
+### Area tile
+Riquadro bianco con icona grigia in un piccolo quadrato con linea, nome dell’area e, se serve, un contatore (ambra con puntino quando chiede un’azione).
+
+## Pagine di accesso
+
+Tema scuro (`.tema-scuro`, fondo #0B0B0D): una colonna stretta al centro con il marchio, il titolo, il modulo e il pulsante bordeaux. La classe ridefinisce gli stessi nomi di colore, quindi i componenti normali si adeguano da soli.
 
 ## Do's and Don'ts
 
 ### Do:
-- **Do** usare il bordeaux (#7A1F33) per un solo pulsante principale per schermata.
-- **Do** separare le schede con la cucitura (#E8E2DA) su fondo lino (#FAF8F5); l’ombra compare solo quando una scheda si solleva sotto il puntatore.
-- **Do** accompagnare ogni colore di stato con la sua parola.
-- **Do** tenere le aree da toccare a 44 px anche per link e icone.
-- **Do** usare cifre tabulari per euro, ore e conteggi.
+- **Do** usare la linea grigia per separare, il gradino di grigio per raggruppare.
+- **Do** mettere il colore su ciò che chiede un’azione (un numero, uno stato), non sulle intestazioni.
+- **Do** tenere titoli brevi e testo piccolo: la densità è parte dello stile.
 
 ### Don't:
-- **Don't** usare gradienti viola/indaco o testo sfumato. Il vetro smerigliato va solo sulle superfici sospese sopra contenuto o sala 3D: barra inferiore, barra superiore, menu laterale, fogli e modulo di accesso.
-- **Don't** usare emoji come icone nell’interfaccia (📍, 🍽️, 🍸): servono icone disegnate.
-- **Don't** mettere bordi colorati laterali su schede, avvisi o righe di elenco.
-- **Don't** scendere sotto i 12 px di testo.
-- **Don't** mettere etichette in maiuscoletto sopra i titoli di pagina: il titolo basta. Eccezione: le aperture con la sala 3D (accesso e banda della Home), dove l’etichetta porta data o contesto.
-
-## Sala 3D e profondità
-
-- **Apertura con la sala 3D** (accesso e banda della Home): tavoli rotondi, imperiale, lanterne e piante disegnati con gli stessi arredi dell’editor (`src/lib/vetrina3d.ts`). L’interruttore Pranzo / Cena fa affondare la sala nella nebbia, cambia la luce mentre è nascosta e la fa riemergere, guidato da un solo orologio. Il testo segue la luce con `--k` (0 pranzo, 1 cena) e `color-mix()`.
-- **Accento serif**: Instrument Serif in corsivo, solo per una o due parole del titolo di un’apertura. Il resto resta in Plus Jakarta Sans.
-- **Profondità sulle schede**: le schede-link (`data-inclina`) si inclinano di massimo 6° verso il puntatore, con un riflesso morbido. Sul telefono si abbassano sotto il dito. Con “meno movimento” restano ferme.
-- **Entrate**: gli elementi salgono passando da sfocati a nitidi (blur-rise); il cambio di schermata arriva con una leggera inclinazione in prospettiva.
-- **Prestazioni**: la sala 3D si scarica a parte (lazy) dopo la pagina, si ferma quando non è visibile, nella Home gira a 30 fotogrammi al secondo con meno pixel, e con “meno movimento” mostra un’immagine ferma.
+- **Don't** usare vetro smerigliato, sfumature, ombre su schede ferme o bagliori.
+- **Don't** usare riquadri colorati dietro le icone o una tinta diversa per ogni area.
+- **Don't** usare etichette in maiuscoletto spaziato o parole del titolo in corsivo o in un altro carattere.
+- **Don't** usare angoli grandi (oltre 12 px) su schede e pulsanti.

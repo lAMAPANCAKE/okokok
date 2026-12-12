@@ -639,7 +639,7 @@ function PannelloModelli({ onScegli }: { onScegli: (m: Modello) => void }) {
       <p className="text-xs text-slate-500">Location complete già allestite: caricane una e adattala trascinando, ruotando o eliminando gli arredi.</p>
       {(['Feste private', 'Eventi aziendali'] as const).map((g) => (
         <section key={g} className="space-y-2 pt-1">
-          <h3 className="text-xs font-semibold tracking-wide text-slate-500 uppercase">{g}</h3>
+          <h3 className="text-xs font-medium text-slate-500">{g}</h3>
           {MODELLI.filter((m) => m.gruppo === g).map((m) => (
             <button key={m.chiave} onClick={() => onScegli(m)} className="block w-full rounded-xl p-3 text-left ring-1 ring-slate-200 hover:bg-slate-50 active:bg-slate-100">
               <span className="block text-sm font-semibold">{m.nome}</span>
@@ -664,7 +664,7 @@ function PannelloArredi({ onAggiungi, vuoto, onModelli }: { onAggiungi: (tipo: O
       )}
       {CATEGORIE.map((c) => (
         <section key={c}>
-          <h3 className="mb-1.5 text-xs font-semibold tracking-wide text-slate-500 uppercase">{c}</h3>
+          <h3 className="mb-1.5 text-xs font-medium text-slate-500">{c}</h3>
           <div className="grid grid-cols-2 gap-2">
             {CATALOGO.filter((v) => v.categoria === c).map((v) => (
               <button key={v.tipo} onClick={() => onAggiungi(v.tipo)} className="rounded-xl p-2 text-left ring-1 ring-slate-200 hover:bg-slate-50 active:bg-slate-100">

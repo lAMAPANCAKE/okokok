@@ -17,7 +17,7 @@ export default function Menu() {
       <div ref={entrata} className="space-y-6">
         {areeVisibili({ isStaff, isAdmin }).map((g) => (
           <section key={g.titolo}>
-            <h2 className="mb-2 text-xs font-semibold tracking-wider text-slate-500 uppercase">{g.titolo}</h2>
+            <h2 className="mb-2 text-xs font-medium text-slate-500">{g.titolo}</h2>
             <div className="grid grid-cols-2 gap-3 sm:grid-cols-3">
               {g.aree.map((a) => <Tessera key={a.to} {...a} />)}
             </div>

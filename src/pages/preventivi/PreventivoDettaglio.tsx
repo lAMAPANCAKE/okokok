@@ -548,7 +548,7 @@ export default function PreventivoDettaglio() {
           <div className="flex justify-between border-t border-slate-100 pt-2 text-base font-semibold"><dt>Totale</dt><dd><ConteggioEuro valore={t.totale} className="tabular-nums" /></dd></div>
         </dl>
         <div className="mt-3 rounded-xl bg-amber-50 p-3 text-sm ring-1 ring-amber-200">
-          <p className="mb-1 text-xs font-medium tracking-wide text-amber-800 uppercase">Solo uso interno · non compare nel PDF</p>
+          <p className="mb-1 text-xs font-medium text-amber-800">Solo uso interno · non compare nel PDF</p>
           <div className="flex justify-between"><span>Costo stimato</span><span className="tabular-nums">{formatEuro(t.costo)}</span></div>
           <div className="flex justify-between font-semibold">
             <span>Margine</span>
