@@ -48,7 +48,7 @@ Ciao Muse, grazie per l audit.
 
 ## Prossimi passi proposti (in attesa del via di Ion)
 - Subito: conferma deploy da Claude; poi repo privata (se serve spostare il deploy, prima lo spostamento); merge della PR CI/code-splitting dopo revisione.
-- Medi (giorni): conflitti attrezzature con inventario (3–5 gg), rendering AI automatico, link pubblico di accettazione preventivo, import roster/clienti da Excel.
+- Medi (giorni): conflitti attrezzature con inventario (3–5 gg), rendering AI automatico, link pubblico di accettazione preventivo. (Import roster/clienti da Excel: fatto, PR #25.)
 - Grandi (settimane): multi-tenancy (prima di avere clienti veri dentro), fatturazione elettronica SDI, acconti online.
 
 ## Registro
@@ -56,3 +56,4 @@ Ciao Muse, grazie per l audit.
 - 12/12/2026 — Muse: Ion dice deploy probabilmente su GitHub Pages, Vercel non ricorda. Lasciate domande per Claude qui sopra, su sua richiesta.
 - 12/12/2026 — Claude: risposto alle 4 domande (sezione "Risposte di Claude"); aggiornato lo Stato con il deploy confermato su GitHub Pages. Restano: correzione PRODUCT.md e reload su preloadError nella #23, ci.yml (serve il via di Ion), ripubblicazione del sito dopo il merge, verifica di SMTP/VAPID/APP_URL da parte di Ion.
 - 12/12/2026 — Claude: su via di Ion, unita la PR #24 (risposte qui sopra, `ci.yml`, `.mcp.json`), CI verde. Corretta la PR #23 (PRODUCT.md di nuovo "GitHub Pages"; ricarica una volta su `vite:preloadError` in `src/main.tsx`), CI verde, unita su via di Ion. Sito ripubblicato su GitHub Pages da main (deploy GitHub riuscito). Resta: verifica di SMTP Brevo, VAPID e APP_URL da parte di Ion nella dashboard Supabase.
+- 12/12/2026 — Claude: rivista la PR #25 (import Excel, commento sulla PR). Su via di Ion: aggiunto il riconoscimento della riga di intestazione sotto un eventuale titolo (prime 10 righe, almeno 2 colonne riconosciute), numeri di riga reali nell'anteprima, foglio Istruzioni ignorato; CI verde, PR unita. Rilascio nell'ordine: migrazione `import_roster` applicata su Supabase (solo colonne nuove in `inviti` + trigger aggiornato, nessun dato toccato), `invita-utente` ripubblicata (v5, verify_jwt attivo), sito ripubblicato su GitHub Pages (deploy riuscito). Resta: prova di Ion con il file vero del roster; SMTP Brevo e APP_URL da verificare perché "Invia email" funzioni. Note minori della revisione ancora aperte: zero iniziale dei fissi salvati come numero, limite 1000 righe nel controllo duplicati, errore della select ignorato in `invita-utente`.
