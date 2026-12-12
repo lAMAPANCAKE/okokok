@@ -115,8 +115,8 @@ export default function Importa() {
     setLavoro(true)
     try {
       const letto = file.name.toLowerCase().endsWith('.csv')
-        ? leggiCsv(await file.text())
-        : await leggiXlsx(await file.arrayBuffer())
+        ? leggiCsv(await file.text(), campiPer(tipo))
+        : await leggiXlsx(await file.arrayBuffer(), campiPer(tipo))
       if (letto.intestazioni.length === 0 || letto.righe.length === 0) {
         setErrore('Il file sembra vuoto: serve una riga di intestazioni e almeno una riga di dati.')
         return

@@ -47,8 +47,10 @@ export function campiPer(tipo: TipoImport): CampoImport[] {
 /** Foglio letto: intestazioni della prima riga e righe dati come stringhe. */
 export interface FoglioLetto {
   intestazioni: string[]
-  /** Righe dati (senza intestazione); l'indice + 2 è il numero di riga nel file. */
+  /** Righe dati (senza intestazione). */
   righe: string[][]
+  /** Numero di riga nel file (da 1) di ciascuna riga dati, stesso ordine di `righe`. */
+  numeri: number[]
 }
 
 /** Mappatura campo → indice colonna nel file (-1 = non importare). */
@@ -99,52 +101,93 @@ function cellaTesto(valore: unknown): string {
   return String(valore).trim()
 }
 
-function pulisciFoglio(righe: string[][]): FoglioLetto {
-  const nonVuote = righe.filter((r) => r.some((c) => c !== ''))
-  if (nonVuote.length === 0) return { intestazioni: [], righe: [] }
-  const larghezza = Math.max(...nonVuote.map((r) => r.length))
-  const uniformate = nonVuote.map((r) => Array.from({ length: larghezza }, (_, i) => r[i] ?? ''))
+/** Riga letta dal file con il suo numero (da 1). */
+interface RigaFile {
+  numero: number
+  celle: string[]
+}
+
+/** Quante intestazioni della riga corrispondono a un sinonimo dei campi. */
+function sinonimiRiconosciuti(celle: string[], campi: CampoImport[]): number {
+  const sinonimi = campi.flatMap((c) => c.sinonimi)
+  return celle
+    .map(normalizzaIntestazione)
+    .filter((h) => h !== '' && (sinonimi.includes(h) || sinonimi.some((s) => s.length >= 4 && h.includes(s))))
+    .length
+}
+
+/**
+ * Indice della riga di intestazione: la prima, tra le prime 10 non vuote, con almeno
+ * 2 intestazioni riconosciute (così un titolo sopra la tabella, es. "Roster 2026",
+ * non viene preso per intestazione). Se nessuna si riconosce, la prima riga.
+ */
+export function trovaRigaIntestazione(righe: string[][], campi?: CampoImport[]): number {
+  if (!campi) return 0
+  const limite = Math.min(righe.length, 10)
+  for (let i = 0; i < limite; i++) {
+    if (sinonimiRiconosciuti(righe[i], campi) >= 2) return i
+  }
+  return 0
+}
+
+function pulisciFoglio(righe: RigaFile[], campi?: CampoImport[]): FoglioLetto {
+  const nonVuote = righe.filter((r) => r.celle.some((c) => c !== ''))
+  if (nonVuote.length === 0) return { intestazioni: [], righe: [], numeri: [] }
+  const larghezza = Math.max(...nonVuote.map((r) => r.celle.length))
+  const uniformate = nonVuote.map((r) => Array.from({ length: larghezza }, (_, i) => r.celle[i] ?? ''))
+  const inizio = trovaRigaIntestazione(uniformate, campi)
+  const tabella = uniformate.slice(inizio)
   // Colonne finali senza intestazione e senza valori: via
   let ultima = larghezza
-  while (ultima > 0 && uniformate.every((r) => r[ultima - 1] === '')) ultima--
-  const tagliate = uniformate.map((r) => r.slice(0, ultima))
-  return { intestazioni: tagliate[0], righe: tagliate.slice(1) }
+  while (ultima > 0 && tabella.every((r) => r[ultima - 1] === '')) ultima--
+  const tagliate = tabella.map((r) => r.slice(0, ultima))
+  return {
+    intestazioni: tagliate[0],
+    righe: tagliate.slice(1),
+    numeri: nonVuote.slice(inizio + 1).map((r) => r.numero),
+  }
 }
 
 /** Legge un .xlsx con ExcelJS (caricato solo ora, fuori dal chunk principale). */
-export async function leggiXlsx(dati: ArrayBuffer): Promise<FoglioLetto> {
+export async function leggiXlsx(dati: ArrayBuffer, campi?: CampoImport[]): Promise<FoglioLetto> {
   const { default: ExcelJS } = await import('exceljs')
   const workbook = new ExcelJS.Workbook()
   await workbook.xlsx.load(dati)
-  // Primo foglio con almeno intestazione + una riga (salta un eventuale foglio istruzioni vuoto)
-  const foglio = workbook.worksheets.find((w) => w.rowCount >= 2) ?? workbook.worksheets[0]
-  if (!foglio) return { intestazioni: [], righe: [] }
-  const righe: string[][] = []
-  foglio.eachRow({ includeEmpty: false }, (riga) => {
+  // Primo foglio con almeno intestazione + una riga; il foglio "Istruzioni" del template non è mai dati
+  const fogli = workbook.worksheets.filter((w) => normalizzaIntestazione(w.name) !== 'istruzioni')
+  const foglio = fogli.find((w) => w.rowCount >= 2) ?? fogli[0]
+  if (!foglio) return { intestazioni: [], righe: [], numeri: [] }
+  const righe: RigaFile[] = []
+  foglio.eachRow({ includeEmpty: false }, (riga, numero) => {
     const valori = Array.isArray(riga.values) ? riga.values.slice(1) : []
-    righe.push(valori.map(cellaTesto))
+    righe.push({ numero, celle: Array.from(valori, cellaTesto) })
   })
-  return pulisciFoglio(righe)
+  return pulisciFoglio(righe, campi)
 }
 
 /** Legge un .csv (separatore ; , o tab riconosciuto dalla prima riga). */
-export function leggiCsv(testo: string): FoglioLetto {
+export function leggiCsv(testo: string, campi?: CampoImport[]): FoglioLetto {
   const pulito = testo.replace(/^\uFEFF/, '')
   const primaRiga = pulito.split(/\r?\n/, 1)[0] ?? ''
   const separatore = [';', ',', '\t']
     .map((s) => ({ s, n: primaRiga.split(s).length - 1 }))
     .sort((a, b) => b.n - a.n)[0].s
 
-  const righe: string[][] = []
+  const righe: RigaFile[] = []
   let riga: string[] = []
   let cella = ''
   let traVirgolette = false
+  let numeroRiga = 1 // riga del file in cui inizia la riga corrente
+  let lineaCorrente = 1
   for (let i = 0; i < pulito.length; i++) {
     const ch = pulito[i]
     if (traVirgolette) {
       if (ch === '"') {
         if (pulito[i + 1] === '"') { cella += '"'; i++ } else traVirgolette = false
-      } else cella += ch
+      } else {
+        if (ch === '\n') lineaCorrente++
+        cella += ch
+      }
     } else if (ch === '"') {
       traVirgolette = true
     } else if (ch === separatore) {
@@ -152,11 +195,13 @@ export function leggiCsv(testo: string): FoglioLetto {
     } else if (ch === '\n' || ch === '\r') {
       if (ch === '\r' && pulito[i + 1] === '\n') i++
       riga.push(cella.trim()); cella = ''
-      righe.push(riga); riga = []
+      righe.push({ numero: numeroRiga, celle: riga }); riga = []
+      lineaCorrente++
+      numeroRiga = lineaCorrente
     } else cella += ch
   }
-  if (cella !== '' || riga.length > 0) { riga.push(cella.trim()); righe.push(riga) }
-  return pulisciFoglio(righe)
+  if (cella !== '' || riga.length > 0) { riga.push(cella.trim()); righe.push({ numero: numeroRiga, celle: riga }) }
+  return pulisciFoglio(righe, campi)
 }
 
 // ---------------------------------------------------------------------------
@@ -254,7 +299,7 @@ export interface EsistentiPersonale {
 export function valutaPersonale(foglio: FoglioLetto, mappa: Mappatura, esistenti: EsistentiPersonale): RigaValutata<RecordInvito>[] {
   const visteNelFile = new Map<string, number>()
   return foglio.righe.map((riga, i) => {
-    const numero = i + 2
+    const numero = foglio.numeri[i] ?? i + 2
     const valori = valoriRiga(CAMPI_PERSONALE, mappa, riga)
     const errori: string[] = []
     const avvisi: string[] = []
@@ -320,7 +365,7 @@ export function valutaAziende(foglio: FoglioLetto, mappa: Mappatura, esistenti: 
   const emailNelFile = new Map<string, number>()
   const pivaNelFile = new Map<string, number>()
   return foglio.righe.map((riga, i) => {
-    const numero = i + 2
+    const numero = foglio.numeri[i] ?? i + 2
     const valori = valoriRiga(CAMPI_AZIENDE, mappa, riga)
     const errori: string[] = []
     const avvisi: string[] = []
