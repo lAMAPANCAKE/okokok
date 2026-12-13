@@ -39,7 +39,7 @@ export interface ListaCarico {
 const TAVOLI_SALA: TipoArredo[] = ['tondo_150', 'tondo_180', 'rettangolare', 'quadrato', 'imperiale', 'sposi']
 const TAVOLI_SERVIZIO: TipoArredo[] = ['buffet', 'torta', 'confettata', 'regali', 'coffee']
 // Arredi del 3D che vanno caricati come allestimento (non tavoli, sedute o strutture della location)
-const ALLESTIMENTO: TipoArredo[] = ['palco', 'pista', 'dj', 'cassa', 'lounge', 'arco', 'arco_palloncini', 'palloncini', 'tappeto', 'lanterna', 'tableau', 'photobooth', 'gazebo', 'pianta', 'pianoforte', 'schermo', 'leggio', 'rollup']
+const ALLESTIMENTO: TipoArredo[] = ['palco', 'palco_tondo', 'pista', 'dj', 'cassa', 'lounge', 'arco', 'arco_palloncini', 'palloncini', 'tappeto', 'lanterna', 'tableau', 'photobooth', 'gazebo', 'pianta', 'pianoforte', 'schermo', 'leggio', 'rollup']
 
 // Voci delle zone che appartengono a un reparto diverso da quello della zona
 const VOCI_ZONA_REPARTO: Partial<Record<ZonaSopralluogo['tipo'], Reparto>> = {

@@ -480,6 +480,23 @@ function costruisciParti(o: Oggetto, altezzaPareti: number): Parte[] {
         [scatola(1, 0.2, 0.4, 0, 0.1, -p / 2 - 0.2), 'nero'],
       ]
     }
+    case 'palco_tondo': {
+      // Pedana rotonda alta 60 cm con americana nera ad anello appesa sopra e fari rivolti al centro
+      const r = lunghezza / 2, ra = r * 1.75, h = Math.min(7, altezzaPareti - 0.6)
+      const fari: THREE.BufferGeometry[] = []
+      const n = Math.max(8, Math.round(ra * 3))
+      for (let i = 0; i < n; i++) {
+        const a = (i / n) * Math.PI * 2
+        fari.push(scatola(0.3, 0.38, 0.3, Math.cos(a) * ra, h - 0.45, Math.sin(a) * ra))
+      }
+      const anello = (y: number) => pezzo(new THREE.TorusGeometry(ra, 0.05, 8, 96), 0, y, 0, 0, Math.PI / 2)
+      return [
+        [cilindro(r, r, 0.56, 0, 0.28, 0, 64), 'nero'],
+        [cilindro(r, r, 0.04, 0, 0.58, 0, 64), 'palco'],
+        [scatola(1.4, 0.28, 0.5, 0, 0.14, r + 0.2), 'nero'],
+        [unisci([anello(h - 0.2), anello(h + 0.2), ...fari]), 'nero'],
+      ]
+    }
     case 'pista': {
       const g = scatola(lunghezza, 0.03, lunghezza, 0, 0.015, 0)
       const uv = g.getAttribute('uv') as THREE.BufferAttribute
