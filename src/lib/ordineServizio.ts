@@ -140,8 +140,13 @@ export function scalettaTipo(nome: string, oraInizio: string | null): RigaScalet
 
 const ordineGiorno = (g?: Giorno) => (g === 'prima' ? 0 : g === 'dopo' ? 2 : 1)
 /** Programma in ordine: giorno prima, giorno dell'evento, giorno dopo; poi per ora (le righe senza ora in fondo). */
+/** Le ore prima delle 5 vengono dopo la sera (00:30 = fine serata, non mattina presto). */
+const chiaveOra = (ora?: string) => {
+  if (!ora) return '99'
+  return ora < '05:00' ? String(Number(ora.slice(0, 2)) + 24).padStart(2, '0') + ora.slice(2) : ora
+}
 export const ordinaScaletta = (s: RigaScaletta[]) =>
-  [...s].sort((a, b) => ordineGiorno(a.giorno) - ordineGiorno(b.giorno) || (a.ora || '99').localeCompare(b.ora || '99'))
+  [...s].sort((a, b) => ordineGiorno(a.giorno) - ordineGiorno(b.giorno) || chiaveOra(a.ora).localeCompare(chiaveOra(b.ora)))
 
 export const ordineVuoto = (eventoId: string): OrdineServizio => ({
   evento_id: eventoId, scaletta: [], menu: [], intolleranze: [], checklist: [], dress_code: null, note: null,
@@ -157,6 +162,16 @@ export const normalizzaOrdine = (eventoId: string, riga: Partial<OrdineServizio>
   if (!riga) return vuoto
   const o = { ...vuoto } as unknown as Record<string, unknown>
   for (const [k, v] of Object.entries(riga)) if (v !== null && v !== undefined) o[k] = v
+  // Piatti importati o scritti a mano possono non avere allergeni o campi delle alternative.
+  o.menu = (Array.isArray(o.menu) ? (o.menu as Partial<Piatto>[]) : []).map((m) => ({
+    ...m,
+    piatto: m.piatto ?? '',
+    portata: m.portata ?? '',
+    allergeni: Array.isArray(m.allergeni) ? m.allergeni : [],
+    alternative: Array.isArray(m.alternative)
+      ? m.alternative.map((a) => ({ numero: Number(a?.numero) || 0, per: a?.per ?? '', piatto: a?.piatto ?? '' }))
+      : undefined,
+  }))
   return o as unknown as OrdineServizio
 }
 
