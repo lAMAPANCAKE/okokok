@@ -1,4 +1,4 @@
-import { defineConfig } from 'vite'
+import { defineConfig, loadEnv } from 'vite'
 import react from '@vitejs/plugin-react'
 import tailwindcss from '@tailwindcss/vite'
 import { VitePWA } from 'vite-plugin-pwa'
@@ -6,6 +6,13 @@ import { VitePWA } from 'vite-plugin-pwa'
 // GitHub Pages pubblica l'app sotto /okokok/ (nome del repository): `vite build --mode pages`
 export default defineConfig(({ mode }) => {
   const base = mode === 'pages' ? '/okokok/' : '/'
+  // Il sito pubblicato senza Supabase mostra solo "Configurazione mancante": meglio fermare la build
+  if (mode === 'pages') {
+    const env = loadEnv(mode, process.cwd(), 'VITE_')
+    if (!env.VITE_SUPABASE_URL || !env.VITE_SUPABASE_ANON_KEY) {
+      throw new Error('Build per GitHub Pages senza VITE_SUPABASE_URL / VITE_SUPABASE_ANON_KEY: crea .env.pages.local (vedi .env.example)')
+    }
+  }
   return {
   base,
   plugins: [
