@@ -29,7 +29,7 @@ const nomeFile = (evento: string, tipo: TipoDocumento, versione: number) =>
 export default function DocumentiEvento() {
   const { id } = useParams() as { id: string }
   const { isStaff } = usePermessi()
-  const [generazione, setGenerazione] = useState<TipoDocumento | null>(null)
+  const [generazione, setGenerazione] = useState<TipoDocumento | 'tutti' | null>(null)
   const [messaggio, setMessaggio] = useState<{ tipo: 'errore' | 'successo' | 'info'; testo: string } | null>(null)
   const [hashAttuali, setHashAttuali] = useState<Partial<Record<TipoDocumento, string>>>({})
   const [storico, setStorico] = useState<TipoDocumento | null>(null)
@@ -110,26 +110,58 @@ export default function DocumentiEvento() {
     })
   }
 
+  // La lista stimata diventa la lista di carico dell'evento (modificabile dalla sua pagina)
+  async function salvaCaricoStimato() {
+    if (!sorgente?.caricoStimato) return
+    const { error } = await supabase.from('liste_carico').insert({ evento_id: id, voci: sorgente.carico, coperti: sorgente.ospiti, ospiti: sorgente.ospiti, scorta_pct: 10 })
+    if (error && error.code !== '23505') throw error
+  }
+
+  // Registra una versione del reparto; se il contenuto non è cambiato il server restituisce l'ultima
+  async function registra(tipo: TipoDocumento) {
+    if (!sorgente) throw new Error('Dati dell’evento non disponibili')
+    const contenuto = contenutoBeo(tipo, sorgente)
+    const hash = await hashContenuto(contenuto)
+    const prima = ultimo(tipo)
+    const { data, error } = await supabase.rpc('registra_documento_evento', {
+      p_evento: id, p_tipo: tipo, p_snapshot: { ...contenuto, generato_il: new Date().toISOString() }, p_hash: hash,
+    })
+    if (error) throw error
+    const doc = data as DocumentoEvento
+    return { doc, nuovo: !(prima && prima.id === doc.id) }
+  }
+
+  async function generaTutti() {
+    if (!sorgente) return
+    setGenerazione('tutti')
+    setMessaggio(null)
+    const creati: string[] = []
+    try {
+      await salvaCaricoStimato()
+      for (const t of TIPI_DOCUMENTO) {
+        const { doc, nuovo } = await registra(t.tipo)
+        if (nuovo) creati.push(`${t.nome.toLowerCase()} v${doc.versione}`)
+      }
+      setMessaggio(creati.length
+        ? { tipo: 'successo', testo: `Generati ${creati.length} documenti: ${creati.join(', ')}. Chi ha il turno confermato riceve una notifica. Scarica i PDF dalle schede qui sotto.` }
+        : { tipo: 'info', testo: 'Tutti i documenti erano già aggiornati: nessuna nuova versione.' })
+    } catch (e) {
+      setMessaggio({ tipo: 'errore', testo: `${creati.length ? `Generati ${creati.join(', ')}; poi ` : ''}${messaggioErrore(e)}` })
+    } finally {
+      await ricarica()
+      setGenerazione(null)
+    }
+  }
+
   async function genera(tipo: TipoDocumento) {
     if (!sorgente) return
     setGenerazione(tipo)
     setMessaggio(null)
     try {
-      // La lista stimata diventa la lista di carico dell'evento (modificabile dalla sua pagina)
-      if (sorgente.caricoStimato) {
-        const { error: e2 } = await supabase.from('liste_carico').insert({ evento_id: id, voci: sorgente.carico, coperti: sorgente.ospiti, ospiti: sorgente.ospiti, scorta_pct: 10 })
-        if (e2 && e2.code !== '23505') throw e2
-      }
-      const contenuto = contenutoBeo(tipo, sorgente)
-      const hash = await hashContenuto(contenuto)
-      const prima = ultimo(tipo)
-      const { data, error } = await supabase.rpc('registra_documento_evento', {
-        p_evento: id, p_tipo: tipo, p_snapshot: { ...contenuto, generato_il: new Date().toISOString() }, p_hash: hash,
-      })
-      if (error) throw error
-      const doc = data as DocumentoEvento
+      await salvaCaricoStimato()
+      const { doc, nuovo } = await registra(tipo)
       await ricarica()
-      setMessaggio(prima && prima.id === doc.id
+      setMessaggio(!nuovo
         ? { tipo: 'info', testo: `Il documento ${nomeDocumento(tipo).toLowerCase()} era già aggiornato (versione ${doc.versione}).` }
         : { tipo: 'successo', testo: `Documento ${nomeDocumento(tipo).toLowerCase()}: creata la versione ${doc.versione}.${tipo !== 'beo_cliente' ? ' Chi ha il turno confermato riceve una notifica.' : ''}` })
       await scarica(doc)
@@ -158,6 +190,23 @@ export default function DocumentiEvento() {
       )}
       {isStaff && sorgente?.caricoStimato && (
         <div className="mb-3"><Avviso tipo="info">Questo evento non ha ancora una lista di carico: la stimo dall’ordine di servizio ({sorgente.ospiti} ospiti, tavoli, momenti e bere) e alla prima generazione la salvo come lista dell’evento. Puoi correggerla da “Lista di carico”.</Avviso></div>
+      )}
+      {isStaff && sorgente && (
+        <Scheda className="mb-3 flex flex-wrap items-center justify-between gap-3">
+          <div className="min-w-0">
+            <p className="font-semibold">Tutti i reparti</p>
+            <p className="text-sm text-slate-500">
+              {(() => {
+                const mancanti = TIPI_DOCUMENTO.filter((t) => { const d = ultimo(t.tipo); return !d || (hashAttuali[t.tipo] && hashAttuali[t.tipo] !== d.hash_sorgente) }).length
+                return mancanti ? `${mancanti} da generare o aggiornare. Oppure generali uno per uno qui sotto.` : 'Tutti aggiornati. Puoi rigenerarli uno per uno qui sotto.'
+              })()}
+            </p>
+          </div>
+          <Bottone className="min-h-10 text-sm" caricamento={generazione === 'tutti'}
+            disabled={!!generazione || TIPI_DOCUMENTO.some((t) => !hashAttuali[t.tipo])} onClick={() => void generaTutti()}>
+            Genera tutti
+          </Bottone>
+        </Scheda>
       )}
       {!isStaff && !documenti.length && <Vuoto titolo="Nessun documento ancora" testo="Lo trovi qui appena il responsabile lo genera." />}
 
