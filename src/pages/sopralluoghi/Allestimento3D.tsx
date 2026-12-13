@@ -2,7 +2,7 @@ import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } fro
 import { Link, useParams } from 'react-router-dom'
 import { Avviso, Bottone, Caricamento, Input, Select } from '../../components/ui'
 import {
-  CATALOGO, PAVIMENTI, allestimentoIniziale, lunghezzaSegmento, normalizzaAllestimento, postiOggetto, postoLibero, riepilogo, sedieMaxImperiale,
+  CATALOGO, PAVIMENTI, SEDIE, TOVAGLIE, allestimentoIniziale, lunghezzaSegmento, normalizzaAllestimento, postiOggetto, postoLibero, riepilogo, sedieMaxImperiale,
   segmentiPareti, stanzaRettangolare, voceCatalogo, type Allestimento, type CategoriaArredo, type Oggetto, type Punto,
 } from '../../lib/allestimento'
 import { compare, ingrandisce, sfuma } from '../../lib/animazioni'
@@ -16,6 +16,7 @@ import { messaggioErrore, supabase } from '../../lib/supabase'
 import type { FileSopralluogo, Sopralluogo } from '../../lib/types'
 import { oppureErrore, useDati } from '../../lib/useDati'
 import { Icona } from '../../components/aree'
+import Presentazione3D from './Presentazione3D'
 
 type Pannello = 'arredi' | 'modelli' | 'stanza' | 'riepilogo'
 const CATEGORIE: CategoriaArredo[] = ['Tavoli', 'Sedute', 'Cerimonia', 'Servizio', 'Intrattenimento', 'Aziendale', 'Decoro', 'Esterno']
@@ -61,6 +62,7 @@ function EditorAllestimento({ s, file, url, ricarica }: {
   const [modo, setModo] = useState<Modo>('sposta')
   const [aggancio, setAggancio] = useState(true)
   const [numeri, setNumeri] = useState(true)
+  const [presenta, setPresenta] = useState(false)
   const [pannello, setPannello] = useState<Pannello>('arredi')
   const [pannelloAperto, setPannelloAperto] = useState(true)
   const [calibrazione, setCalibrazione] = useState<Punto[]>([])
@@ -325,10 +327,15 @@ function EditorAllestimento({ s, file, url, ricarica }: {
   const sedieMax = oggetto && voce?.sedie ? (oggetto.tipo === 'imperiale' ? sedieMaxImperiale(oggetto.lunghezza ?? 4.8) : voce.sedie.max) : 0
 
   return (
-    <div className="fixed inset-0 z-40 flex flex-col bg-slate-100 md:flex-row">
+    <div className={`fixed inset-0 z-40 flex flex-col md:flex-row ${presenta ? 'bg-[#0d0d0f]' : 'bg-slate-100'}`}>
       <div className="relative min-h-0 flex-1">
         <div ref={contenitore} className="absolute inset-0" />
 
+        {presenta && (
+          <Presentazione3D allestimento={allestimento} titolo={s.titolo} scena={scena.current} numeri={numeri} onNumeri={setNumeri} onEsci={() => setPresenta(false)} />
+        )}
+
+        {!presenta && <>
         {/* Barra superiore */}
         <div className="pointer-events-none absolute inset-x-0 top-0 flex items-start justify-between gap-2 p-3">
           <div className="pointer-events-auto flex min-w-0 items-center gap-2 rounded-2xl bg-white/90 px-3 py-2 shadow-sm ring-1 ring-slate-200 backdrop-blur">
@@ -347,6 +354,16 @@ function EditorAllestimento({ s, file, url, ricarica }: {
           </div>
           <div className="pointer-events-auto flex gap-2">
             <BottoneMappa onClick={annulla} disabled={!storia.length} etichetta="Annulla (Ctrl+Z)">↶</BottoneMappa>
+            <Bottone
+              variante="secondario"
+              className="min-h-10 px-3 text-sm shadow-sm"
+              aria-label="Presenta al cliente"
+              title="Presenta al cliente: viste pronte, tour e livelli"
+              disabled={!allestimento.oggetti.length}
+              onClick={() => { setSelezionato(null); setModo('sposta'); setVista('3d'); setPresenta(true) }}
+            >
+              ▶<span className="hidden sm:inline"> Presenta</span>
+            </Bottone>
             <Bottone variante="secondario" className="min-h-10 px-3 text-sm shadow-sm" aria-label="Rendering finale" title="Rendering finale" onClick={apriRenderingFinale} disabled={!allestimento.oggetti.length && !allestimento.pareti.punti.length}>
               <Icona nome="scintille" className="h-4 w-4" /><span className="hidden sm:inline"> Rendering</span>
             </Bottone>
@@ -417,6 +434,24 @@ function EditorAllestimento({ s, file, url, ricarica }: {
                   onChange={(n) => modificaOggetto(oggetto.id, { sedie: n })}
                 />
               )}
+              {voce.categoria === 'Tavoli' && voce.sedie && oggetto.tipo !== 'sposi' && (
+                <label className="flex items-center gap-1 text-xs text-slate-600">
+                  N°
+                  <input
+                    key={oggetto.id}
+                    inputMode="numeric"
+                    className="h-9 w-14 rounded-lg border border-slate-300 px-2 text-sm"
+                    placeholder="auto"
+                    defaultValue={oggetto.numero ?? ''}
+                    aria-label="Numero del tavolo come sulla planimetria"
+                    onBlur={(e) => {
+                      const n = Number(e.target.value)
+                      const numero = e.target.value.trim() && Number.isInteger(n) && n > 0 && n < 1000 ? n : undefined
+                      if (numero !== oggetto.numero) modificaOggetto(oggetto.id, { numero })
+                    }}
+                  />
+                </label>
+              )}
               {voce.lunghezza && (
                 <Contatore
                   etichetta="Lungh."
@@ -443,10 +478,11 @@ function EditorAllestimento({ s, file, url, ricarica }: {
             </div>
           </div>
         )}
+        </>}
       </div>
 
       {/* Pannello laterale (in basso sul telefono) */}
-      <aside className={`flex flex-col border-slate-200 bg-white md:h-full md:w-80 md:border-l ${pannelloAperto ? 'max-h-[45vh] md:max-h-none' : ''} border-t md:border-t-0`}>
+      <aside className={`${presenta ? 'hidden' : 'flex'} flex-col border-slate-200 bg-white md:h-full md:w-80 md:border-l ${pannelloAperto ? 'max-h-[45vh] md:max-h-none' : ''} border-t md:border-t-0`}>
         <div className="flex items-center border-b border-slate-200">
           {(['arredi', 'modelli', 'stanza', 'riepilogo'] as Pannello[]).map((p) => (
             <button
@@ -754,6 +790,22 @@ function PannelloStanza({ allestimento: a, file, url, misure, modo, modifica, on
       </section>
 
       <section className="space-y-2">
+        <h3 className="text-sm font-semibold">Tovaglie e sedie</h3>
+        <Campioni
+          etichetta="Tovaglie"
+          voci={TOVAGLIE}
+          valore={a.stile?.tovaglia ?? 'bianco'}
+          onChange={(tovaglia) => modifica((v) => ({ ...v, stile: { ...v.stile, tovaglia } }))}
+        />
+        <Campioni
+          etichetta="Sedie"
+          voci={SEDIE}
+          valore={a.stile?.sedie ?? 'naturale'}
+          onChange={(sedie) => modifica((v) => ({ ...v, stile: { ...v.stile, sedie } }))}
+        />
+      </section>
+
+      <section className="space-y-2">
         <h3 className="text-sm font-semibold">Planimetria sul pavimento</h3>
         {file.length === 0 ? (
           <p className="text-xs text-slate-500">Carica la planimetria o una foto dall’alto nella scheda del sopralluogo.</p>
@@ -894,6 +946,28 @@ function PannelloRiepilogo({ r }: { r: ReturnType<typeof riepilogo> }) {
 // ---------------------------------------------------------------------------
 // Piccoli componenti
 // ---------------------------------------------------------------------------
+function Campioni<T extends string>({ etichetta, voci, valore, onChange }: { etichetta: string; voci: { valore: T; etichetta: string; colore: string }[]; valore: T; onChange: (v: T) => void }) {
+  return (
+    <div role="radiogroup" aria-label={etichetta}>
+      <p className="mb-1 text-xs text-slate-600">{etichetta} · {voci.find((v) => v.valore === valore)?.etichetta}</p>
+      <div className="flex flex-wrap gap-2">
+        {voci.map((v) => (
+          <button
+            key={v.valore}
+            role="radio"
+            aria-checked={v.valore === valore}
+            aria-label={v.etichetta}
+            title={v.etichetta}
+            onClick={() => onChange(v.valore)}
+            className={`h-9 w-9 rounded-full ring-1 ring-slate-300 ${v.valore === valore ? 'outline-2 outline-offset-2 outline-slate-900' : ''}`}
+            style={{ background: v.colore }}
+          />
+        ))}
+      </div>
+    </div>
+  )
+}
+
 function BottoneMappa({ children, onClick, attivo, disabled, etichetta }: { children: ReactNode; onClick: () => void; attivo?: boolean; disabled?: boolean; etichetta: string }) {
   return (
     <button

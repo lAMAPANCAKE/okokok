@@ -10,7 +10,7 @@ import { OutputPass } from 'three/examples/jsm/postprocessing/OutputPass.js'
 import { RenderPass } from 'three/examples/jsm/postprocessing/RenderPass.js'
 import { UnrealBloomPass } from 'three/examples/jsm/postprocessing/UnrealBloomPass.js'
 import { dentroPoligono, RAPPORTO_RENDER, type Scatto } from './rendering'
-import { estensione, segmentiPareti, voceCatalogo, type Allestimento, type Oggetto, type Pavimento, type Punto, type TipoArredo } from './allestimento'
+import { SEDIE, TOVAGLIE, estensione, segmentiPareti, voceCatalogo, type Allestimento, type Stile, type Oggetto, type Pavimento, type Punto, type TipoArredo } from './allestimento'
 
 export type Vista = '3d' | 'pianta'
 export type Modo = 'sposta' | 'pareti' | 'calibra'
@@ -480,9 +480,10 @@ function costruisciParti(o: Oggetto, altezzaPareti: number): Parte[] {
         [scatola(1, 0.2, 0.4, 0, 0.1, -p / 2 - 0.2), 'nero'],
       ]
     }
-    case 'palco_tondo': {
-      // Pedana rotonda alta 60 cm con americana nera ad anello appesa sopra e fari rivolti al centro
-      const r = lunghezza / 2, ra = r * 1.75, h = Math.min(7, altezzaPareti - 0.6)
+    case 'palco_americana': {
+      // Pedana quadrata alta 60 cm (ruotata di 45° diventa il rombo della pianta) con americana
+      // nera ad anello appesa sopra e i fari puntati verso il centro
+      const l = lunghezza, ra = l * 1.07, h = Math.min(7, altezzaPareti - 0.6)
       const fari: THREE.BufferGeometry[] = []
       const n = Math.max(8, Math.round(ra * 3))
       for (let i = 0; i < n; i++) {
@@ -490,11 +491,15 @@ function costruisciParti(o: Oggetto, altezzaPareti: number): Parte[] {
         fari.push(scatola(0.3, 0.38, 0.3, Math.cos(a) * ra, h - 0.45, Math.sin(a) * ra))
       }
       const anello = (y: number) => pezzo(new THREE.TorusGeometry(ra, 0.05, 8, 96), 0, y, 0, 0, Math.PI / 2)
+      const montanti = Array.from({ length: 48 }, (_, i) => {
+        const a = (i / 48) * Math.PI * 2
+        return scatola(0.03, 0.42, 0.03, Math.cos(a) * ra, h, Math.sin(a) * ra, -a + (i % 2 ? 0.6 : -0.6))
+      })
       return [
-        [cilindro(r, r, 0.56, 0, 0.28, 0, 64), 'nero'],
-        [cilindro(r, r, 0.04, 0, 0.58, 0, 64), 'palco'],
-        [scatola(1.4, 0.28, 0.5, 0, 0.14, r + 0.2), 'nero'],
-        [unisci([anello(h - 0.2), anello(h + 0.2), ...fari]), 'nero'],
+        [scatola(l, 0.56, l, 0, 0.28, 0), 'nero'],
+        [scatola(l, 0.04, l, 0, 0.58, 0), 'palco'],
+        [scatola(1.4, 0.28, 0.5, 0, 0.14, l / 2 + 0.25), 'nero'],
+        [unisci([anello(h - 0.2), anello(h + 0.2), ...montanti, ...fari]), 'nero'],
       ]
     }
     case 'pista': {
@@ -840,6 +845,15 @@ export class Scena3D {
   private trascinamento: { id: string; dx: number; dz: number; pointerId: number } | null = null
   private inizioTocco: { x: number; y: number } | null = null
   private marcatoriExtra: Punto[] = []
+  /** Presentazione: atmosfera serale, livelli nascosti, volo della camera */
+  private serata = false
+  private terreno!: THREE.Mesh
+  private soffittoSerata: THREE.Group | null = null
+  private nascosti = new Set<string>()
+  private pianoPlanimetria: THREE.Mesh | null = null
+  private planimetriaVisibile = true
+  private volo: { da: [THREE.Vector3, THREE.Vector3]; a: [THREE.Vector3, THREE.Vector3]; inizio: number; durata: number } | null = null
+  private firmaStile = ''
   private renderRichiesto = false
   private distrutta = false
 
@@ -869,6 +883,7 @@ export class Scena3D {
     tela.addEventListener('pointercancel', this.su)
     this.controlli = new OrbitControls(this.camera, tela)
     this.controlli.addEventListener('change', this.richiedi)
+    this.controlli.addEventListener('start', () => { this.volo = null })
     this.controlli.maxDistance = 150
     this.controlli.minDistance = 1
 
@@ -884,6 +899,7 @@ export class Scena3D {
     this.scena.add(this.sole, this.sole.target)
 
     const terreno = new THREE.Mesh(new THREE.PlaneGeometry(400, 400).rotateX(-Math.PI / 2), mat('#d9dfe5', 1))
+    this.terreno = terreno
     terreno.position.y = -0.02
     terreno.receiveShadow = true
     this.scena.add(terreno, this.sala, this.arredi, this.aiuti, this.etichette)
@@ -915,7 +931,9 @@ export class Scena3D {
       this.firmaSala = firma
       this.costruisciSala(a, urlFoto)
       if (!prima) this.inquadra()
+      if (this.serata) this.aggiornaSoffittoSerata()
     }
+    this.applicaStile(a.stile)
     this.costruisciArredi(a)
     this.adattaEstensione(a)
     this.aggiornaAiuti()
@@ -968,6 +986,55 @@ export class Scena3D {
     this.richiedi()
   }
 
+  /**
+   * Modalità presentazione: sala di sera (sfondo scuro, soffitto con luci calde quando la camera
+   * è dentro), senza griglia, selezione e aiuti dell'editor.
+   */
+  impostaSerata(attiva: boolean) {
+    if (attiva === this.serata) return
+    this.serata = attiva
+    const nebbia = this.scena.fog as THREE.Fog
+    this.scena.background = new THREE.Color(attiva ? '#0d0d0f' : '#e8edf2')
+    nebbia.color.set(attiva ? '#0d0d0f' : '#e8edf2')
+    ;(this.terreno.material as THREE.MeshStandardMaterial).color.set(attiva ? '#141416' : '#d9dfe5')
+    this.cielo.intensity = attiva ? 0.9 : 1.4
+    this.sole.intensity = attiva ? 1.4 : 2.2
+    this.renderer.toneMappingExposure = attiva ? 0.95 : 1.05
+    for (const o of [this.aiuti, this.evidenzia]) o.visible = !attiva && (o !== this.evidenzia || !!this.selezionato)
+    if (this.griglia) this.griglia.visible = !attiva && this.aggancio
+    this.aggiornaSoffittoSerata()
+    this.richiedi()
+  }
+
+  /** Nasconde gli arredi indicati (livelli spenti nella presentazione). */
+  nascondi(ids: Iterable<string>) {
+    this.nascosti = new Set(ids)
+    if (this.allestimento) this.costruisciArredi(this.allestimento)
+    this.richiedi()
+  }
+
+  impostaPlanimetria(visibile: boolean) {
+    this.planimetriaVisibile = visibile
+    if (this.pianoPlanimetria && (this.pianoPlanimetria.material as THREE.MeshBasicMaterial).map) this.pianoPlanimetria.visible = visibile
+    this.richiedi()
+  }
+
+  /** Porta la camera su un'inquadratura con un movimento morbido (subito se il sistema chiede meno animazioni). */
+  vola(posizione: [number, number, number], obiettivo: [number, number, number], durata = 1400) {
+    const a: [THREE.Vector3, THREE.Vector3] = [new THREE.Vector3(...posizione), new THREE.Vector3(...obiettivo)]
+    if (window.matchMedia?.('(prefers-reduced-motion: reduce)').matches) durata = 0
+    if (durata <= 0) {
+      this.volo = null
+      this.camera.position.copy(a[0])
+      this.controlli.target.copy(a[1])
+      this.controlli.update()
+      this.richiedi()
+      return
+    }
+    this.volo = { da: [this.camera.position.clone(), this.controlli.target.clone()], a, inizio: performance.now(), durata }
+    this.richiedi()
+  }
+
   /** Punti provvisori da evidenziare (es. calibrazione della planimetria). */
   marcatori(punti: Punto[]) {
     this.marcatoriExtra = punti
@@ -1011,7 +1078,7 @@ export class Scena3D {
    */
   async rendering(scatti: Scatto[], larghezza: number, avanzamento: (n: number, foto: Blob) => void, rapporto = RAPPORTO_RENDER): Promise<Blob[]> {
     const altezza = Math.round(larghezza / rapporto)
-    const nascosti = [this.evidenzia, this.aiuti, this.anteprima, this.griglia, this.etichette].filter((o): o is NonNullable<typeof o> => !!o && o.visible)
+    const nascosti = [this.evidenzia, this.aiuti, this.anteprima, this.griglia, this.etichette, this.soffittoSerata].filter((o): o is NonNullable<typeof o> => !!o && o.visible)
     nascosti.forEach((o) => (o.visible = false))
     // Il rendering non è in tempo reale: sedie dettagliate anche per i tavoli lontani
     const lod: THREE.LOD[] = []
@@ -1101,7 +1168,7 @@ export class Scena3D {
       this.scena.background = sfondo
       nebbia.color.copy(coloreNebbia)
       this.cielo.intensity = intensitaCielo
-      this.renderer.toneMappingExposure = 1.05
+      this.renderer.toneMappingExposure = this.serata ? 0.95 : 1.05
       this.sole.intensity = intensitaSole
       nascosti.forEach((o) => (o.visible = true))
       lod.forEach((o) => (o.levels[1].distance = DISTANZA_DETTAGLIO))
@@ -1114,7 +1181,7 @@ export class Scena3D {
   }
 
   /** Soffitto della sala con plafoniere e luci calde, solo per il rendering. */
-  private costruisciSoffitto(a: Allestimento): THREE.Group | null {
+  private costruisciSoffitto(a: Allestimento, maxLuci = 16, intensita = 1): THREE.Group | null {
     const { punti, chiusa, altezza: h } = a.pareti
     if (!chiusa || punti.length < 3) return null
     const gruppo = new THREE.Group()
@@ -1136,13 +1203,13 @@ export class Scena3D {
       return out
     }
     let luci = posizioni()
-    while (luci.length > 16) {
+    while (luci.length > maxLuci) {
       passo *= 1.2
       luci = posizioni()
     }
     const plafoniera = mat('#fff6e0', 0.4, 0, { emissive: '#ffd59a', emissiveIntensity: 3 })
     for (const [x, z] of luci) {
-      const l = new THREE.PointLight('#ffd9a8', h * h * 0.55 * (passo / 3.5) ** 2, 0, 2)
+      const l = new THREE.PointLight('#ffd9a8', h * h * 0.55 * (passo / 3.5) ** 2 * intensita, 0, 2)
       l.position.set(x, h - 0.6, z)
       gruppo.add(l)
       const m = new THREE.Mesh(new THREE.CylinderGeometry(0.28, 0.32, 0.08, 24), plafoniera)
@@ -1150,6 +1217,52 @@ export class Scena3D {
       gruppo.add(m)
     }
     return gruppo
+  }
+
+  /** Colori di tovaglie e sedie scelti per l'evento. */
+  private applicaStile(stile: Stile | undefined) {
+    const firma = JSON.stringify(stile ?? {})
+    if (firma === this.firmaStile) return
+    this.firmaStile = firma
+    const m = this.materiali
+    const t = TOVAGLIE.find((x) => x.valore === stile?.tovaglia) ?? TOVAGLIE[0]
+    m.tovaglia.color.set(t.colore)
+    m.tovaglia.roughness = t.raso ? 0.35 : 0.95
+    m.tovaglia.metalness = t.raso ? 0.15 : 0
+    const sd = SEDIE.find((x) => x.valore === stile?.sedie) ?? SEDIE[0]
+    const naturale = sd.valore === 'naturale'
+    if (!this.legnoSedie) this.legnoSedie = { map: m.frassinoFine.map, paglia: m.pagliaFine.map }
+    m.frassino.color.set(sd.colore)
+    m.frassinoFine.map = naturale ? this.legnoSedie.map : null
+    m.frassinoFine.color.set(naturale ? '#ffffff' : sd.colore)
+    // Le sedie colorate hanno il cuscino chiaro al posto della paglia
+    m.paglia.color.set(naturale ? '#d7b06f' : '#f1ece2')
+    m.pagliaFine.map = naturale ? this.legnoSedie.paglia : null
+    m.pagliaFine.color.set(naturale ? '#ffffff' : '#f1ece2')
+    for (const x of [m.frassino, m.frassinoFine, m.paglia, m.pagliaFine]) {
+      x.metalness = sd.valore === 'oro' ? 0.6 : 0
+      x.roughness = sd.valore === 'oro' ? 0.35 : sd.valore === 'naturale' ? 0.5 : 0.4
+      x.needsUpdate = true
+    }
+    m.paglia.roughness = m.pagliaFine.roughness = naturale ? 0.85 : 0.9
+    m.tovaglia.needsUpdate = true
+  }
+  private legnoSedie: { map: THREE.Texture | null; paglia: THREE.Texture | null } | null = null
+
+  private aggiornaSoffittoSerata() {
+    if (this.soffittoSerata) {
+      this.scena.remove(this.soffittoSerata)
+      this.soffittoSerata.traverse((o) => {
+        if (o instanceof THREE.Mesh) {
+          o.geometry.dispose()
+          ;(o.material as THREE.Material).dispose()
+        }
+      })
+      this.soffittoSerata = null
+    }
+    if (!this.serata || !this.allestimento) return
+    this.soffittoSerata = this.costruisciSoffitto(this.allestimento, 9, 0.22)
+    if (this.soffittoSerata) this.scena.add(this.soffittoSerata)
   }
 
   distruggi() {
@@ -1189,6 +1302,7 @@ export class Scena3D {
       })
     }
     this.pareti = []
+    this.pianoPlanimetria = null
     const { punti, chiusa, altezza } = a.pareti
 
     // Pavimento: il poligono della stanza, oppure un'area di 30 × 30 m
@@ -1215,12 +1329,13 @@ export class Scena3D {
       piano.position.set(pl.x, 0.004, pl.z)
       piano.renderOrder = 1
       piano.visible = false
+      this.pianoPlanimetria = piano
       this.texture(urlPl, (t) => {
         const img = t.image as { width: number; height: number }
         piano.scale.set(pl.larghezza, 1, (pl.larghezza * img.height) / img.width)
         materiale.map = t
         materiale.needsUpdate = true
-        piano.visible = true
+        piano.visible = this.planimetriaVisibile
         this.richiedi()
       })
       this.sala.add(piano)
@@ -1345,6 +1460,7 @@ export class Scena3D {
         this.oggetti.set(o.id, voce)
         this.arredi.add(gruppo)
       }
+      voce.gruppo.visible = !this.nascosti.has(o.id)
       if (this.trascinamento?.id !== o.id) voce.gruppo.position.set(o.x, 0, o.z)
       voce.gruppo.rotation.y = THREE.MathUtils.degToRad(-o.rot)
     }
@@ -1363,7 +1479,9 @@ export class Scena3D {
     for (const o of a.oggetti) {
       const v = voceCatalogo(o.tipo)
       if (!v.sedie || v.categoria !== 'Tavoli') continue
-      const testo = o.tipo === 'sposi' ? 'Sposi' : `T${++n}`
+      n++
+      if (this.nascosti.has(o.id)) continue
+      const testo = o.tipo === 'sposi' ? 'Sposi' : `T${o.numero ?? n}`
       const canvas = document.createElement('canvas')
       canvas.width = 128
       canvas.height = 64
@@ -1478,7 +1596,8 @@ export class Scena3D {
   }
 
   private giu = (e: PointerEvent) => {
-    if (!e.isPrimary) return
+    // In presentazione la sala si guarda soltanto: niente selezione né spostamenti
+    if (!e.isPrimary || this.serata) return
     this.inizioTocco = { x: e.clientX, y: e.clientY }
     if (this.modo !== 'sposta') return
     const id = this.oggettoSotto(e)
@@ -1524,7 +1643,7 @@ export class Scena3D {
   }
 
   private su = (e: PointerEvent) => {
-    if (!e.isPrimary) return
+    if (!e.isPrimary || this.serata) return
     const t = this.trascinamento
     if (t && e.pointerId === t.pointerId) {
       this.trascinamento = null
@@ -1573,6 +1692,20 @@ export class Scena3D {
   }
 
   private disegna() {
+    if (this.volo) {
+      const { da, a, inizio, durata } = this.volo
+      const k = Math.min(1, (performance.now() - inizio) / durata)
+      const e = k < 0.5 ? 4 * k * k * k : 1 - (-2 * k + 2) ** 3 / 2
+      this.camera.position.lerpVectors(da[0], a[0], e)
+      this.controlli.target.lerpVectors(da[1], a[1], e)
+      this.controlli.update()
+      if (k < 1) this.richiedi()
+      else this.volo = null
+    }
+    if (this.soffittoSerata && this.allestimento) {
+      const p = this.camera.position, { punti, altezza } = this.allestimento.pareti
+      this.soffittoSerata.visible = p.y < altezza && dentroPoligono([p.x, p.z], punti)
+    }
     // Nebbia solo all'orizzonte, qualunque sia lo zoom
     const nebbia = this.scena.fog as THREE.Fog
     const distanza = this.camera.position.distanceTo(this.controlli.target)

@@ -21,7 +21,7 @@ const OCCHIO = 1.9
 // Zone notevoli: il primo arredo trovato di ogni gruppo diventa un'inquadratura
 const ZONE: { tipi: TipoArredo[]; titolo: string; altezzaObiettivo: number }[] = [
   { tipi: ['sposi'], titolo: 'Tavolo degli sposi', altezzaObiettivo: 1.1 },
-  { tipi: ['palco', 'palco_tondo', 'schermo'], titolo: 'Palco e schermo', altezzaObiettivo: 1.3 },
+  { tipi: ['palco', 'palco_americana', 'schermo'], titolo: 'Palco e schermo', altezzaObiettivo: 1.3 },
   { tipi: ['arco'], titolo: 'Cerimonia', altezzaObiettivo: 1.4 },
   { tipi: ['pista', 'dj'], titolo: 'Pista da ballo', altezzaObiettivo: 0.6 },
   { tipi: ['torta'], titolo: 'Torta', altezzaObiettivo: 0.9 },
