@@ -133,6 +133,11 @@ progress {
   padding-bottom: calc(env(safe-area-inset-bottom) + 0.5rem);
 }
 
+/* Spazio per la tacca e la barra di stato in alto (tendina laterale a tutta altezza) */
+.pt-safe {
+  padding-top: calc(env(safe-area-inset-top) + 0.75rem);
+}
+
 input,
 select,
 textarea {

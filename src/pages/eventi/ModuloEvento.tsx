@@ -1,16 +1,18 @@
 import { useEffect, useState, type FormEvent } from 'react'
-import { useNavigate, useParams } from 'react-router-dom'
+import { useNavigate, useParams, useSearchParams } from 'react-router-dom'
 import { AreaTesto, Avviso, Bottone, Campo, Caricamento, Input, Intestazione, Select } from '../../components/ui'
 import { formatOra } from '../../lib/format'
 import { messaggioErrore, supabase } from '../../lib/supabase'
 import type { Evento, StatoEvento } from '../../lib/types'
 
-const vuoto = { nome: '', cliente: '', azienda_id: '', data: '', luogo: '', ora_inizio: '', ora_fine: '', note: '', personale_richiesto: '0', stato: 'pianificato' as StatoEvento }
+const vuoto = { nome: '', cliente: '', azienda_id: '', data: '', luogo: '', ora_inizio: '', ora_fine: '', note: '', personale_richiesto: '0', stato: 'pianificato' as StatoEvento | 'da_confermare' }
 
 export default function ModuloEvento() {
   const { id } = useParams()
   const navigate = useNavigate()
-  const [dati, setDati] = useState(vuoto)
+  // Dal calendario della Home arriva il giorno toccato (?data=AAAA-MM-GG)
+  const [parametri] = useSearchParams()
+  const [dati, setDati] = useState(() => ({ ...vuoto, data: /^\d{4}-\d{2}-\d{2}$/.test(parametri.get('data') ?? '') ? parametri.get('data')! : '' }))
   const [caricamento, setCaricamento] = useState(Boolean(id))
   const [errore, setErrore] = useState('')
   const [invio, setInvio] = useState(false)
@@ -41,7 +43,7 @@ export default function ModuloEvento() {
             ora_fine: formatOra(e.ora_fine),
             note: e.note ?? '',
             personale_richiesto: String(e.personale_richiesto),
-            stato: e.stato,
+            stato: e.da_confermare ? 'da_confermare' : e.stato,
           })
         }
         setCaricamento(false)
@@ -64,7 +66,8 @@ export default function ModuloEvento() {
       ora_fine: dati.ora_fine || null,
       note: dati.note.trim() || null,
       personale_richiesto: Math.max(0, parseInt(dati.personale_richiesto, 10) || 0),
-      stato: dati.stato,
+      stato: dati.stato === 'da_confermare' ? 'pianificato' : dati.stato,
+      da_confermare: dati.stato === 'da_confermare',
     }
     const r = id
       ? await supabase.from('eventi').update(record).eq('id', id).select('id').single()
@@ -127,7 +130,8 @@ export default function ModuloEvento() {
           </Campo>
           <Campo etichetta="Stato">
             <Select value={dati.stato} onChange={(e) => imposta('stato')(e.target.value)}>
-              <option value="pianificato">Pianificato</option>
+              <option value="da_confermare">Da confermare</option>
+              <option value="pianificato">Confermato</option>
               <option value="concluso">Concluso</option>
               <option value="annullato">Annullato</option>
             </Select>

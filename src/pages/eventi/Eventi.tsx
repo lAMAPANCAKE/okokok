@@ -1,6 +1,6 @@
 import { useState } from 'react'
 import { Link } from 'react-router-dom'
-import { Avviso, BadgeEvento, Caricamento, Intestazione, SchedaLink, Vuoto } from '../../components/ui'
+import { Avviso, BadgeDaConfermare, BadgeEvento, Caricamento, Intestazione, SchedaLink, Vuoto } from '../../components/ui'
 import { formatData, intervalloOre, oggiIso } from '../../lib/format'
 import { supabase } from '../../lib/supabase'
 import type { Copertura, Evento } from '../../lib/types'
@@ -79,7 +79,7 @@ export default function Eventi() {
                     </p>
                     {(e.luogo || e.cliente) && <p className="truncate text-sm text-slate-500">{[e.cliente, e.luogo].filter(Boolean).join(' · ')}</p>}
                   </div>
-                  {e.stato !== 'pianificato' && <BadgeEvento stato={e.stato} />}
+                  {e.stato !== 'pianificato' ? <BadgeEvento stato={e.stato} /> : e.da_confermare && <BadgeDaConfermare />}
                 </div>
                 {e.stato !== 'annullato' && <IndicatoreCopertura c={dati.copertura.get(e.id)} />}
               </SchedaLink>

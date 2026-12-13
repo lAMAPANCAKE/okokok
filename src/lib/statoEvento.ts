@@ -2,7 +2,7 @@
 // dell'evento (dati, personale, ordine di servizio, sala, carico, documenti, preventivo).
 import type { Copertura, Evento, StatoPreventivo } from './types'
 
-/** verde = confermato, arancione = in forse (preventivo non ancora accettato), rosso = annullato */
+/** verde = confermato, arancione = da confermare (segnato nella scheda evento), rosso = annullato */
 export type ColoreEvento = 'confermato' | 'forse' | 'annullato'
 
 export const STILE_COLORE: Record<ColoreEvento, { etichetta: string; pieno: string; punto: string }> = {
@@ -11,14 +11,10 @@ export const STILE_COLORE: Record<ColoreEvento, { etichetta: string; pieno: stri
   annullato: { etichetta: 'Annullato', pieno: 'bg-[#ff3b30] text-white', punto: 'bg-[#ff3b30]' },
 }
 
-/**
- * Annullato è rosso. Un evento con un preventivo collegato ma non ancora accettato è in forse.
- * Tutto il resto (preventivo accettato, nessun preventivo, evento concluso) è confermato.
- */
-export function coloreEvento(e: Pick<Evento, 'stato'>, preventivi: StatoPreventivo[] = []): ColoreEvento {
+/** Annullato è rosso, "da confermare" (scelto nella scheda evento) è arancione, il resto è verde */
+export function coloreEvento(e: Pick<Evento, 'stato' | 'da_confermare'>): ColoreEvento {
   if (e.stato === 'annullato') return 'annullato'
-  if (e.stato === 'concluso' || preventivi.length === 0 || preventivi.includes('accettato')) return 'confermato'
-  return 'forse'
+  return e.stato === 'pianificato' && e.da_confermare ? 'forse' : 'confermato'
 }
 
 /** Per il giorno sul calendario: vince il colore più "vivo" (un confermato batte un annullato) */

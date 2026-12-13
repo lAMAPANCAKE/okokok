@@ -38,6 +38,8 @@ export interface Evento {
   note: string | null
   personale_richiesto: number
   stato: StatoEvento
+  /** Pianificato ma non ancora confermato dal cliente: arancione sul calendario */
+  da_confermare?: boolean
   azienda_id?: string | null
   /** Gruppo di lavoro: dove e quando si ritrova lo staff, divisa e referente in loco */
   punto_ritrovo?: string | null

@@ -55,6 +55,19 @@ export function chiudeFoglio(foglio: HTMLElement | null, sfondo: HTMLElement | n
   if (sfondo) gsap.to(sfondo, { backgroundColor: 'rgba(0,0,0,0)', duration: 0.2 })
 }
 
+/** Tendina laterale: entra da sinistra */
+export function apreCassetto(el: HTMLElement | null) {
+  if (!el || menoMovimento()) return
+  gsap.from(el, { xPercent: -100, duration: 0.28, ease: 'power3.out', clearProps: 'transform' })
+}
+
+/** Chiude la tendina laterale (e sfuma lo sfondo), poi chiama `fatto`. */
+export function chiudeCassetto(el: HTMLElement | null, sfondo: HTMLElement | null, fatto: () => void) {
+  if (!el || menoMovimento()) return fatto()
+  gsap.to(el, { xPercent: -100, duration: 0.2, ease: 'power2.in', onComplete: fatto })
+  if (sfondo) gsap.to(sfondo, { backgroundColor: 'rgba(0,0,0,0)', duration: 0.2 })
+}
+
 /**
  * Cambio di schermata: a ogni nuova `chiave` (il percorso) il contenuto entra con una dissolvenza
  * e un piccolo scorrimento. Non alla prima apertura: lì ogni pagina ha già la sua entrata.
