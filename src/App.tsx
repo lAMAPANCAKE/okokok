@@ -22,6 +22,7 @@ const ModuloEvento = lazy(() => import('./pages/eventi/ModuloEvento'))
 const DisponibilitaPersonale = lazy(() => import('./pages/DisponibilitaPersonale'))
 const GruppoLavoro = lazy(() => import('./pages/eventi/GruppoLavoro'))
 const ListaCarico = lazy(() => import('./pages/eventi/ListaCarico'))
+const DocumentiEvento = lazy(() => import('./pages/eventi/DocumentiEvento'))
 const OrdineServizio = lazy(() => import('./pages/eventi/OrdineServizio'))
 const AziendaDettaglio = lazy(() => import('./pages/crm/AziendaDettaglio'))
 const Aziende = lazy(() => import('./pages/crm/Aziende'))
@@ -151,6 +152,7 @@ export default function App() {
             {/* Aperto anche ai collaboratori con turno confermato: la protezione è nel database (RLS) */}
             <Route path="eventi/:id/ordine" element={<OrdineServizio />} />
             <Route path="eventi/:id/carico" element={<ListaCarico />} />
+            <Route path="eventi/:id/documenti" element={<DocumentiEvento />} />
             <Route path="eventi/:id/gruppo" element={<SoloStaff><GruppoLavoro /></SoloStaff>} />
             <Route path="disponibilita-personale" element={<SoloStaff><DisponibilitaPersonale /></SoloStaff>} />
 

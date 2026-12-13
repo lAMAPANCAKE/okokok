@@ -133,6 +133,31 @@ await deveFallire(C2, `select spunta_carico('${ev}', 'a', true)`, 'spunta da chi
 await deveFallire(X, `select spunta_carico('${ev}', 'a', true)`, 'spunta da chi non lavora all’evento')
 await come(C1, `update liste_carico set scorta_pct = 50 where evento_id = '${ev}'`)
 ;(await come(R, `select scorta_pct from liste_carico where evento_id = '${ev}'`)).rows[0].scorta_pct === 10 ? pass('il collaboratore non modifica la lista di carico') : fail('collaboratore modifica lista')
+
+console.log('\nDocumenti per reparto (BEO):')
+const regDoc = (u, tipo, hash) => come(u, `select versione, id from registra_documento_evento('${ev}', '${tipo}', '{"tipo":"${tipo}","menu":[]}'::jsonb, '${hash}')`)
+const d1 = (await regDoc(R, 'beo_sala', 'a'.repeat(64))).rows[0]
+const d1b = (await regDoc(R, 'beo_sala', 'a'.repeat(64))).rows[0]
+const d2 = (await regDoc(R, 'beo_sala', 'b'.repeat(64))).rows[0]
+d1.versione === 1 && d1b.id === d1.id && d2.versione === 2 ? pass('stesso contenuto non crea versioni doppie, contenuto nuovo crea la versione 2') : fail('versioni ' + JSON.stringify({ d1, d1b, d2 }))
+await regDoc(R, 'beo_cliente', 'c'.repeat(64))
+const docC1 = (await come(C1, `select tipo from documenti_evento order by tipo`)).rows.map((r) => r.tipo)
+docC1.length === 2 && docC1.every((t) => t === 'beo_sala') ? pass('il collaboratore confermato legge i documenti interni ma non quello del cliente') : fail('visibilità documenti ' + JSON.stringify(docC1))
+;(await come(C2, `select count(*)::int n from documenti_evento`)).rows[0].n === 0 && (await come(X, `select count(*)::int n from documenti_evento`)).rows[0].n === 0
+  ? pass('turno solo proposto ed estranei non vedono i documenti') : fail('documenti visibili a proposto/estraneo')
+const notDoc = (await come(C1, `select titolo, link from notifiche where tipo = 'documento' order by creato_il`)).rows
+notDoc.length === 2 && notDoc[0].link === `/eventi/${ev}/documenti` && /sala/.test(notDoc[0].titolo)
+  ? pass('chi ha il turno confermato riceve una notifica per ogni nuova versione interna (non per il cliente)') : fail('notifiche documenti ' + JSON.stringify(notDoc))
+;(await come(C2, `select count(*)::int n from notifiche where tipo = 'documento'`)).rows[0].n === 0 ? pass('chi ha il turno solo proposto non riceve la notifica') : fail('notifica a proposto')
+await deveFallire(C1, `select registra_documento_evento('${ev}', 'beo_bar', '{}'::jsonb, '${'d'.repeat(64)}')`, 'documento generato da un collaboratore')
+await deveFallire(R, `insert into documenti_evento (evento_id, tipo, versione, snapshot, hash_sorgente) values ('${ev}', 'beo_bar', 9, '{}', '${'e'.repeat(64)}')`, 'versione inserita senza la funzione')
+await deveFallire(R, `select registra_documento_evento('${ev}', 'beo_bar', '[]'::jsonb, '${'f'.repeat(64)}')`, 'contenuto che non è un oggetto')
+await come(R, `update documenti_evento set versione = 7 where evento_id = '${ev}'`)
+await come(R, `delete from documenti_evento where evento_id = '${ev}'`)
+;(await come(A, `select count(*)::int n from documenti_evento where versione = 7`)).rows[0].n === 0 && (await come(A, `select count(*)::int n from documenti_evento`)).rows[0].n === 3
+  ? pass('le versioni non si modificano e il responsabile non le elimina') : fail('versioni modificabili')
+await come(A, `delete from documenti_evento where tipo = 'beo_cliente' and evento_id = '${ev}'`)
+;(await come(A, `select count(*)::int n from documenti_evento`)).rows[0].n === 2 ? pass('l’admin può eliminare una versione') : fail('admin non elimina')
 ;(await come(C1, `select count(*)::int n from liste_carico`)).rows[0].n === 1 ? pass('il collaboratore confermato legge la lista di carico') : fail('lista non visibile al confermato')
 const regola = (await come(A, `select coperti_per_cameriere_min a, coperti_per_cameriere_max b from impostazioni`)).rows[0]
 regola.a === 10 && regola.b === 12 ? pass('regola camerieri predefinita: 1 ogni 10–12 coperti') : fail('regola camerieri ' + JSON.stringify(regola))
