@@ -3,7 +3,7 @@ import { Link, useParams } from 'react-router-dom'
 import { Tessera } from '../../components/aree'
 import { CoperturaEvento } from '../../components/CoperturaEvento'
 import { FotoProfilo } from '../../components/ModuloProfilo'
-import { Avviso, BadgeEvento, BadgeTurno, Bottone, Campo, Caricamento, Input, Intestazione, Scheda, Select, Vuoto } from '../../components/ui'
+import { Avviso, BadgeDaConfermare, BadgeEvento, BadgeTurno, Bottone, Campo, Caricamento, Input, Intestazione, Scheda, Select, Vuoto } from '../../components/ui'
 import { durataOre, formatData, formatEuro, formatOra, formatOre, intervalloOre, nomeCompleto } from '../../lib/format'
 import { messaggioErrore, supabase } from '../../lib/supabase'
 import { MANSIONI } from '../../lib/personale'
@@ -82,6 +82,13 @@ export default function EventoDettaglio() {
     await ricarica()
   }
 
+  async function cambiaConferma(daConfermare: boolean) {
+    setErrore('')
+    const { error } = await supabase.from('eventi').update({ da_confermare: daConfermare }).eq('id', id)
+    if (error) setErrore(messaggioErrore(error))
+    await ricarica()
+  }
+
   async function eliminaTurno(turnoId: string) {
     if (!confirm('Eliminare questo turno?')) return
     setErrore('')
@@ -109,6 +116,15 @@ export default function EventoDettaglio() {
 
       <Scheda className="mb-4 space-y-1 text-sm">
         {evento.stato !== 'pianificato' && <BadgeEvento stato={evento.stato} />}
+        {evento.stato === 'pianificato' && (
+          <div className="flex flex-wrap items-center justify-between gap-2 pb-1">
+            {evento.da_confermare ? <BadgeDaConfermare /> : <span className="inline-flex items-center gap-1.5 font-medium text-[#248a3d]"><span className="h-2 w-2 rounded-full bg-[#34c759]" aria-hidden="true" />Confermato</span>}
+            <button type="button" onClick={() => void cambiaConferma(!evento.da_confermare)}
+              className={`inline-flex min-h-11 items-center rounded-xl px-3 text-sm font-medium ${evento.da_confermare ? 'bg-[#34c759] text-white' : 'text-orange-700 ring-1 ring-orange-300'}`}>
+              {evento.da_confermare ? 'Segna come confermato' : 'Rimetti da confermare'}
+            </button>
+          </div>
+        )}
         {evento.cliente && <p><span className="text-slate-500">Cliente:</span> {evento.cliente}</p>}
         {evento.luogo && <p><span className="text-slate-500">Luogo:</span> {evento.luogo}</p>}
         {evento.note && <p className="whitespace-pre-line"><span className="text-slate-500">Note:</span> {evento.note}</p>}

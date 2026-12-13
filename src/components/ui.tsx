@@ -167,6 +167,11 @@ export function BadgeEvento({ stato }: { stato: StatoEvento }) {
   return <Stato tinta={tinteEvento[stato]}>{testo}</Stato>
 }
 
+/** Evento pianificato ma non ancora confermato: arancione come sul calendario */
+export function BadgeDaConfermare() {
+  return <Stato tinta="bg-orange-100 text-orange-700">Da confermare</Stato>
+}
+
 export function Statistica({ etichetta, valore, evidenzia }: { etichetta: string; valore: ReactNode; evidenzia?: boolean }) {
   return (
     <div className="min-w-0 rounded-2xl bg-white p-4 shadow-sm">
