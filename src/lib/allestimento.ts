@@ -7,7 +7,7 @@ export type TipoArredo =
   | 'tondo_150' | 'tondo_180' | 'rettangolare' | 'quadrato' | 'imperiale' | 'cocktail'
   | 'sedia' | 'sgabello' | 'lounge'
   | 'buffet' | 'bar' | 'torta'
-  | 'palco' | 'pista' | 'dj' | 'cassa'
+  | 'palco' | 'palco_tondo' | 'pista' | 'dj' | 'cassa'
   | 'pianta' | 'colonna'
   | 'sposi' | 'fila' | 'arco' | 'tappeto' | 'tableau' | 'confettata' | 'photobooth' | 'lanterna'
   | 'gazebo' | 'albero' | 'siepe' | 'giardino' | 'vialetto' | 'porta'
@@ -85,6 +85,7 @@ export const CATALOGO: VoceCatalogo[] = [
   { tipo: 'coffee', nome: 'Coffee station', categoria: 'Servizio', dettaglio: 'thermos, tazze e pasticceria', lunghezza: { iniziale: 2.4, min: 1.2, max: 10 } },
   { tipo: 'regali', nome: 'Tavolo regali', categoria: 'Servizio', dettaglio: '120×60 con pacchi' },
   { tipo: 'palco', nome: 'Palco / pedana', categoria: 'Intrattenimento', dettaglio: '400×300, alto 40', lunghezza: { iniziale: 4, min: 2, max: 16 } },
+  { tipo: 'palco_tondo', nome: 'Palco rotondo', categoria: 'Intrattenimento', dettaglio: 'diametro a scelta, alto 60, americana ad anello sopra', lunghezza: { iniziale: 6, min: 2, max: 14 } },
   { tipo: 'pista', nome: 'Pista da ballo', categoria: 'Intrattenimento', dettaglio: '500×500', lunghezza: { iniziale: 5, min: 2, max: 16 } },
   { tipo: 'dj', nome: 'Consolle DJ', categoria: 'Intrattenimento', dettaglio: '160×70' },
   { tipo: 'cassa', nome: 'Cassa audio', categoria: 'Intrattenimento', dettaglio: 'su stativo' },
@@ -235,6 +236,7 @@ export function raggioIngombro(o: Pick<Oggetto, 'tipo' | 'lunghezza' | 'sedie'>)
   if (o.tipo === 'leggio' || o.tipo === 'palloncini') return 0.45
   if (o.tipo === 'regali') return 0.75
   if (o.tipo === 'palco' || o.tipo === 'pista') return l * 0.65
+  if (o.tipo === 'palco_tondo') return l / 2 + 0.3
   return fissi[o.tipo] ?? l / 2 + 0.2
 }
 
@@ -259,7 +261,7 @@ export const A_TERRA = new Set<TipoArredo>(['giardino', 'vialetto', 'tappeto', '
 
 /** Mezza profondità (m) degli arredi a lunghezza variabile, sedie comprese. */
 const PROFONDITA: Partial<Record<TipoArredo, (l: number) => number>> = {
-  giardino: (l) => l * 0.35, palco: (l) => Math.max(2, l * 0.75) / 2 + 0.4, pista: (l) => l / 2, gazebo: (l) => l / 2,
+  giardino: (l) => l * 0.35, palco: (l) => Math.max(2, l * 0.75) / 2 + 0.4, pista: (l) => l / 2, palco_tondo: (l) => l / 2, gazebo: (l) => l / 2,
   imperiale: () => 1.3, sposi: () => 1.1, siepe: () => 0.4, vialetto: () => 1, tappeto: () => 0.7,
 }
 
