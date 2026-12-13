@@ -115,13 +115,14 @@ export default function EventoDettaglio() {
         <IndicatoreCopertura c={dati.copertura} />
       </Scheda>
 
-      <section aria-label="Strumenti dell'evento" className="mb-5 grid grid-cols-2 gap-2.5 sm:grid-cols-4">
+      <section aria-label="Strumenti dell'evento" className="mb-5 grid grid-cols-2 gap-2.5 sm:grid-cols-3 lg:grid-cols-5">
         <Tessera to={`/eventi/${id}/gruppo`} icona="gruppo" colore="emerald" etichetta="Gruppo di lavoro" descrizione="Squadra, ritrovo e divisa"
           badge={dati.copertura?.richiesti ? `${dati.copertura.confermati}/${dati.copertura.richiesti}` : undefined} allerta={(dati.copertura?.mancanti ?? 0) > 0} />
         <Tessera to={`/eventi/${id}/ordine`} icona="ordine" colore="vino" etichetta="Ordine di servizio" descrizione="Scaletta, menù e allergeni"
           badge={dati.haOrdine ? undefined : 'da fare'} />
         <Tessera to={`/eventi/${id}/carico`} icona="carico" colore="amber" etichetta="Lista di carico" descrizione="Cosa caricare, per reparto"
           badge={dati.carico ? `${dati.carico.caricate}/${dati.carico.totale}` : 'da fare'} />
+        <Tessera to={`/eventi/${id}/documenti`} icona="documenti" colore="sky" etichetta="Documenti reparto" descrizione="Sala, cucina, bar, logistica, cliente" />
         {dati.sala3d ? (
           <Tessera to={`/sopralluoghi/${dati.sala3d}/allestimento`} icona="sala3d" colore="orange" etichetta="Sala 3D" descrizione="Allestimento e rendering" />
         ) : (

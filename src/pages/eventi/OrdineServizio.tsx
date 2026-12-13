@@ -197,6 +197,9 @@ export default function OrdineServizio() {
         {!inModifica && (
           <Link to={`/eventi/${id}/carico`} className="inline-flex min-h-10 items-center gap-2 rounded-full px-3.5 text-sm font-medium text-brand-700 ring-1 ring-brand-200"><Icona nome="carico" className="h-4 w-4" />Lista di carico →</Link>
         )}
+        {!inModifica && (
+          <Link to={`/eventi/${id}/documenti`} className="inline-flex min-h-10 items-center gap-2 rounded-full px-3.5 text-sm font-medium text-brand-700 ring-1 ring-brand-200"><Icona nome="documenti" className="h-4 w-4" />Documenti reparto →</Link>
+        )}
       </div>
       {messaggio && <div className="mb-3" onClick={() => setMessaggio(null)}><Avviso tipo={messaggio.tipo}>{messaggio.testo}</Avviso></div>}
       {vuoto && <Avviso tipo="info">L’ordine di servizio non è ancora pronto: lo trovi qui appena il responsabile lo compila.</Avviso>}

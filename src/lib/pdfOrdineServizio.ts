@@ -7,10 +7,22 @@ import type { Evento } from './types'
 
 export interface PersonaTurno { nome: string; mansione: string; orario: string }
 
+type EventoPdf = Pick<Evento, 'nome' | 'data' | 'ora_inizio' | 'ora_fine' | 'luogo' | 'cliente'> &
+  Partial<Pick<Evento, 'punto_ritrovo' | 'ora_ritrovo' | 'divisa' | 'referente'>>
+
+/** Opzioni dei documenti per reparto: titolo, piè di pagina, ritrovo e lista di carico. */
+export interface OpzioniPdf {
+  titolo?: string
+  piede?: string
+  nomeFile?: string
+  ritrovo?: boolean
+  carico?: { reparto: string; voce: string; quantita: number; unita?: string; note?: string }[]
+}
+
 // I font standard del PDF non hanno apostrofi tipografici né emoji
 const pulisci = (t: string | null | undefined) => (t ?? '').replace(/[’‘]/g, "'").replace(/[“”]/g, '"').replace(/[–—]/g, '-').replace(/[^\n\x20-\xff€]/g, '').trim()
 
-export async function scaricaPdfOrdineServizio(evento: Evento, o: OrdineServizio, personale: PersonaTurno[]) {
+export async function scaricaPdfOrdineServizio(evento: EventoPdf, o: OrdineServizio, personale: PersonaTurno[], opz: OpzioniPdf = {}) {
   const { jsPDF } = await import('jspdf')
   const doc = new jsPDF({ unit: 'mm', format: 'a4' })
   const L = 18, R = 192, W = R - L
@@ -42,7 +54,7 @@ export async function scaricaPdfOrdineServizio(evento: Evento, o: OrdineServizio
   }
 
   // Intestazione
-  testo('Ordine di servizio', L, y, { size: 9, colore: 110 })
+  testo(opz.titolo ?? 'Ordine di servizio', L, y, { size: 9, colore: 110 })
   y += 7
   testo(evento.nome, L, y, { size: 18, bold: true })
   y += 7
@@ -118,9 +130,15 @@ export async function scaricaPdfOrdineServizio(evento: Evento, o: OrdineServizio
     ].filter(Boolean).join(' - ')]))
   }
 
-  if (o.ranghi.length || personale.length || o.briefing_ora || o.dress_code || o.regole) {
+  const ritrovo = opz.ritrovo ? [evento.ora_ritrovo?.slice(0, 5), evento.punto_ritrovo].filter(Boolean).join(' · ') : ''
+  if (o.ranghi.length || personale.length || o.briefing_ora || o.dress_code || o.regole || ritrovo) {
     titolo('Personale')
-    coppie([['Briefing', o.briefing_ora?.slice(0, 5)], ['Divisa', o.dress_code]])
+    coppie([
+      ['Ritrovo', ritrovo],
+      ['Referente', opz.ritrovo ? evento.referente : null],
+      ['Briefing', o.briefing_ora?.slice(0, 5)],
+      ['Divisa', o.dress_code || (opz.ritrovo ? evento.divisa : null)],
+    ])
     for (const r of o.ranghi) {
       const orari = [r.arrivo && `arrivo ${r.arrivo}`, r.operativi && `operativi ${r.operativi}`, r.fine && `fine ${r.fine}`].filter(Boolean).join(' · ')
       spazio(11)
@@ -131,7 +149,7 @@ export async function scaricaPdfOrdineServizio(evento: Evento, o: OrdineServizio
     }
     if (personale.length) {
       spazio(8)
-      testo(`Turni nell'app (${personale.length})`, L, y, { bold: true, size: 9.5, colore: 90 })
+      testo(opz.titolo ? `Personale confermato (${personale.length})` : `Turni nell'app (${personale.length})`, L, y, { bold: true, size: 9.5, colore: 90 })
       y += 5
       for (const p of personale) {
         spazio(5.5)
@@ -237,6 +255,29 @@ export async function scaricaPdfOrdineServizio(evento: Evento, o: OrdineServizio
     }
   }
 
+  if (opz.carico?.length) {
+    titolo(`Carico (${opz.carico.length} voci)`)
+    let reparto = ''
+    for (const v of opz.carico) {
+      if (v.reparto !== reparto && new Set(opz.carico.map((x) => x.reparto)).size > 1) {
+        reparto = v.reparto
+        spazio(10)
+        testo(reparto.charAt(0).toUpperCase() + reparto.slice(1), L, y, { bold: true, size: 9.5, colore: 90 })
+        y += 5
+      }
+      const righe = aCapo(`${v.voce}${v.note ? ` - ${v.note}` : ''}`, W - 40)
+      spazio(righe.length * 5 + 0.5)
+      doc.setDrawColor(120)
+      doc.rect(L, y - 3.2, 3.6, 3.6)
+      doc.setFont('helvetica', 'normal')
+      doc.setFontSize(10)
+      doc.setTextColor(20)
+      doc.text(righe, L + 6, y)
+      testo(`${v.quantita} ${v.unita ?? 'pz'}`, R, y, { align: 'right', bold: true })
+      y += righe.length * 5 + 0.5
+    }
+  }
+
   if (o.note) {
     titolo('Note')
     const righe = aCapo(o.note, W)
@@ -256,7 +297,7 @@ export async function scaricaPdfOrdineServizio(evento: Evento, o: OrdineServizio
   const pagine = doc.getNumberOfPages()
   for (let i = 1; i <= pagine; i++) {
     doc.setPage(i)
-    testo(`${evento.nome} · ordine di servizio · ${i}/${pagine}`, R, 290, { align: 'right', size: 8, colore: 140 })
+    testo(`${evento.nome} · ${opz.piede ?? 'ordine di servizio'} · ${i}/${pagine}`, R, 290, { align: 'right', size: 8, colore: 140 })
   }
-  doc.save(`${pulisci(evento.nome)} - ordine di servizio.pdf`)
+  doc.save(opz.nomeFile ?? `${pulisci(evento.nome)} - ordine di servizio.pdf`)
 }
