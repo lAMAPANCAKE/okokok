@@ -51,7 +51,7 @@ export async function scaricaPdfOrdineServizio(evento: Evento, o: OrdineServizio
   y += 5.5
   if (evento.luogo) { testo(evento.luogo, L, y, { size: 10, colore: 80 }); y += 5 }
   if (evento.cliente) { testo(`Cliente: ${evento.cliente}`, L, y, { size: 10, colore: 80 }); y += 5 }
-  const testata = [o.tipologia, o.stile, o.menu_scelto && `Menu ${o.menu_scelto}`].filter(Boolean).join(' · ')
+  const testata = [o.tipologia, o.stile, o.menu_scelto && (/^men[uù](\s|$)/i.test(o.menu_scelto) ? o.menu_scelto : `Menu ${o.menu_scelto}`)].filter(Boolean).join(' · ')
   if (testata) { testo(testata, L, y, { size: 10, bold: true }); y += 5 }
   const ospiti = totaleOspiti(o)
   const numeri = [
@@ -153,7 +153,7 @@ export async function scaricaPdfOrdineServizio(evento: Evento, o: OrdineServizio
     doc.setFontSize(10)
     doc.setTextColor(20)
     doc.text(righe, L + 4, y)
-    if (!bere) testo(m.allergeni.length ? `Allergeni: ${[...m.allergeni].sort((a, b) => a - b).join(', ')}` : 'Nessun allergene', R, y, { align: 'right', size: 9, colore: m.allergeni.length ? 150 : 110 })
+    if (!bere) testo(m.allergeni.length ? `Allergeni: ${[...m.allergeni].sort((a, b) => a - b).join(', ')}` : 'Allergeni non indicati', R, y, { align: 'right', size: 9, colore: m.allergeni.length ? 150 : 110 })
     y += righe.length * 5 + 1
     for (const alt of m.alternative ?? []) {
       const r2 = aCapo(`> ${alt.numero ? alt.numero + 'x ' : ''}${alt.per ? alt.per + ': ' : ''}${alt.piatto}`, W - 12)

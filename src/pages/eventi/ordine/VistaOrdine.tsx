@@ -83,7 +83,7 @@ export function VistaOrdine({ o, isStaff, personale, onSpunta, onMaltempo, onApr
             <div className="flex flex-wrap gap-1.5">
               {o.tipologia && <Pillola tinta="bg-brand-100 text-brand-700">{o.tipologia}</Pillola>}
               {o.stile && <Pillola>{o.stile}</Pillola>}
-              {o.menu_scelto && <Pillola tinta="bg-amber-100 text-amber-800">Menù {o.menu_scelto}</Pillola>}
+              {o.menu_scelto && <Pillola tinta="bg-amber-100 text-amber-800">{/^men[uù](\s|$)/i.test(o.menu_scelto) ? o.menu_scelto : `Menù ${o.menu_scelto}`}</Pillola>}
             </div>
           )}
           {(ospiti || pastiStaff > 0) && (
@@ -421,7 +421,7 @@ function RigaPiatto({ p }: { p: Piatto }) {
       <p className="font-medium">{p.piatto}</p>
       {dettagli.length > 0 && <p className="text-sm text-slate-600">{dettagli.join(' · ')}</p>}
       {p.abbinamento && <p className="text-sm text-purple-700">Abbinamento: {p.abbinamento}</p>}
-      {p.tipo !== 'bere' && <p className="text-xs text-amber-800">{p.allergeni.length ? `Allergeni: ${[...p.allergeni].sort((a, b) => a - b).map(nomeAllergene).join(', ')}` : 'Nessun allergene'}</p>}
+      {p.tipo !== 'bere' && <p className="text-xs text-amber-800">{p.allergeni.length ? `Allergeni: ${[...p.allergeni].sort((a, b) => a - b).map(nomeAllergene).join(', ')}` : 'Allergeni non indicati'}</p>}
       {p.note && <p className="text-xs text-slate-500">{p.note}</p>}
       {p.alternative?.map((a, i) => (
         <p key={i} className="text-sm text-emerald-700">↳ {a.numero ? `${a.numero}× ` : ''}{a.per && `${a.per}: `}{a.piatto}</p>
