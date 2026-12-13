@@ -14,11 +14,13 @@ import { oppureErrore, useDati } from '../lib/useDati'
 function motivoCostiIncompleti(r: ReportEvento): string | null {
   if (r.turni_senza_ore > 0) return r.turni_senza_ore === 1 ? '1 turno confermato senza ore registrate' : `${r.turni_senza_ore} turni confermati senza ore registrate`
   if (Number(r.costo_personale) === 0 && Number(r.costo_preventivato) > 0) return 'nessun compenso registrato per il personale'
+  const n = Number(r.noleggi_da_confermare ?? 0)
+  if (n > 0) return n === 1 ? '1 noleggio da confermare' : `${n} noleggi da confermare`
   return null
 }
 
 function calcola(r: ReportEvento) {
-  const costo = Number(r.costo_personale) + Number(r.costo_rimborsi)
+  const costo = Number(r.costo_personale) + Number(r.costo_rimborsi) + Number(r.costo_noleggi ?? 0)
   const ricavo = Number(r.ricavo)
   const margine = ricavo - costo
   const preventivato = ricavo - Number(r.costo_preventivato)
@@ -37,6 +39,7 @@ export function EconomiaEvento({ r }: { r: ReportEvento }) {
         <div className="flex justify-between"><span className="text-slate-500">Ricavo {r.preventivo_numero ? `(preventivo ${r.preventivo_numero})` : ''}</span><span className="tabular-nums">{r.preventivo_id ? formatEuro(c.ricavo) : 'nessun preventivo accettato'}</span></div>
         <div className="flex justify-between"><span className="text-slate-500">Compensi registrati ({formatOre(r.ore_lavorate)})</span><span className="tabular-nums">−{formatEuro(r.costo_personale)}</span></div>
         <div className="flex justify-between"><span className="text-slate-500">Rimborsi spese</span><span className="tabular-nums">−{formatEuro(r.costo_rimborsi)}</span></div>
+        <div className="flex justify-between"><span className="text-slate-500">Noleggi confermati</span><span className="tabular-nums">−{formatEuro(r.costo_noleggi ?? 0)}</span></div>
         <div className="flex justify-between border-t border-slate-100 pt-2 font-semibold">
           <span>{c.incompleto ? 'Margine parziale' : 'Margine reale'}</span>
           <span className={`tabular-nums ${c.margine < 0 ? 'text-red-700' : ''}`}>{formatEuro(c.margine)}{c.pct !== null && ` (${formatPercentuale(c.pct)})`}</span>
@@ -47,7 +50,7 @@ export function EconomiaEvento({ r }: { r: ReportEvento }) {
             <span className={c.scostamento < 0 ? 'text-red-700' : 'text-emerald-700'}>{c.scostamento >= 0 ? '+' : ''}{formatEuro(c.scostamento)}</span>
           </p>
         )}
-        {c.incompleto && <p className="text-xs text-orange-700">Costi incompleti ({c.incompleto}): il margine reale sarà più basso. Registra le ore dei turni per chiuderlo.</p>}
+        {c.incompleto && <p className="text-xs text-orange-700">Costi incompleti ({c.incompleto}): il margine reale sarà più basso. {Number(r.noleggi_da_confermare ?? 0) > 0 ? <>Conferma gli ordini di noleggio dalla <Link to={`/eventi/${r.evento_id}/carico`} className="underline">lista di carico</Link>.</> : 'Registra le ore dei turni per chiuderlo.'}</p>}
       </Scheda>
     </section>
   )
@@ -82,7 +85,7 @@ export default function Report() {
     if (dal) q = q.gte('data', dal)
     const [righe, aziende] = await Promise.all([q, supabase.from('aziende').select('id, nome')])
     return {
-      righe: (oppureErrore(righe) as ReportEvento[]).filter((r) => Number(r.ricavo) > 0 || Number(r.costo_personale) > 0),
+      righe: (oppureErrore(righe) as ReportEvento[]).filter((r) => Number(r.ricavo) > 0 || Number(r.costo_personale) > 0 || Number(r.costo_noleggi ?? 0) > 0),
       aziende: new Map((oppureErrore(aziende) as Pick<Azienda, 'id' | 'nome'>[]).map((a) => [a.id, a.nome])),
     }
   }, [dal, oggi])
@@ -108,10 +111,10 @@ export default function Report() {
 
   function esporta() {
     scaricaCsv(`report-eventi-${oggi}.csv`, [
-      ['Data', 'Evento', 'Cliente', 'Preventivo', 'Ricavo (€)', 'Compensi (€)', 'Rimborsi (€)', 'Margine (€)', 'Margine %', 'Margine previsto (€)', 'Ore lavorate', 'Costi'],
+      ['Data', 'Evento', 'Cliente', 'Preventivo', 'Ricavo (€)', 'Compensi (€)', 'Rimborsi (€)', 'Noleggi (€)', 'Margine (€)', 'Margine %', 'Margine previsto (€)', 'Ore lavorate', 'Costi'],
       ...(dati?.righe ?? []).map((r) => {
         const c = calcola(r)
-        return [r.data, r.nome, (r.azienda_id && dati?.aziende.get(r.azienda_id)) || '', r.preventivo_numero ?? '', c.ricavo, Number(r.costo_personale), Number(r.costo_rimborsi), c.margine, c.pct === null ? '' : Math.round(c.pct * 10) / 10, r.preventivo_id ? c.preventivato : '', Number(r.ore_lavorate), c.incompleto ? `incompleti: ${c.incompleto}` : 'completi']
+        return [r.data, r.nome, (r.azienda_id && dati?.aziende.get(r.azienda_id)) || '', r.preventivo_numero ?? '', c.ricavo, Number(r.costo_personale), Number(r.costo_rimborsi), Number(r.costo_noleggi ?? 0), c.margine, c.pct === null ? '' : Math.round(c.pct * 10) / 10, r.preventivo_id ? c.preventivato : '', Number(r.ore_lavorate), c.incompleto ? `incompleti: ${c.incompleto}` : 'completi']
       }),
     ])
   }

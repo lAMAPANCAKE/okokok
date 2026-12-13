@@ -58,6 +58,7 @@ const Allestimento3D = lazy(() => import('./pages/sopralluoghi/Allestimento3D'))
 const Importa = lazy(() => import('./pages/Importa'))
 const Copertura = lazy(() => import('./pages/Copertura'))
 const GruppiPersonale = lazy(() => import('./pages/GruppiPersonale'))
+const Attrezzature = lazy(() => import('./pages/Attrezzature'))
 const PreventivoPubblico = lazy(() => import('./pages/pubblico/PreventivoPubblico'))
 
 function Protetta({ children }: { children: ReactNode }) {
@@ -158,6 +159,7 @@ export default function App() {
             <Route path="personale/:id" element={<SoloStaff><Personale /></SoloStaff>} />
             <Route path="copertura" element={<SoloStaff><Copertura /></SoloStaff>} />
             <Route path="gruppi" element={<SoloStaff><GruppiPersonale /></SoloStaff>} />
+            <Route path="attrezzature" element={<SoloStaff><Attrezzature /></SoloStaff>} />
             <Route path="report" element={<SoloStaff><Report /></SoloStaff>} />
             <Route path="crm" element={<SoloStaff><Aziende /></SoloStaff>} />
             <Route path="crm/nuova" element={<SoloStaff><ModuloAzienda /></SoloStaff>} />

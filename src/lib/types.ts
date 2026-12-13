@@ -486,6 +486,62 @@ export interface ReportEvento {
   ore_lavorate: number
   costo_rimborsi: number
   turni_senza_ore: number
+  /** Importo degli ordini di noleggio confermati */
+  costo_noleggi: number
+  /** Fornitori con noleggi stimati o ordinati ma non ancora confermati: margine parziale */
+  noleggi_da_confermare: number
+}
+
+export interface FornitoreNoleggio {
+  id: string
+  nome: string
+  telefono: string | null
+  email: string | null
+  note: string | null
+  attivo: boolean
+}
+
+export interface Attrezzatura {
+  id: string
+  nome: string
+  reparto: 'sala' | 'bar' | 'cucina' | 'allestimento' | 'consumabili'
+  unita: string
+  /** Pezzi di proprietà in magazzino (0 = solo a noleggio) */
+  quantita_propria: number
+  /** € di noleggio per unità, per evento */
+  costo_unitario: number
+  fornitore_id: string | null
+  attiva: boolean
+  note: string | null
+}
+
+export type StatoOrdineNoleggio = 'bozza' | 'inviato' | 'confermato' | 'annullato'
+export const ETICHETTA_ORDINE_NOLEGGIO: Record<StatoOrdineNoleggio, string> = {
+  bozza: 'Da inviare',
+  inviato: 'Inviato, in attesa',
+  confermato: 'Confermato',
+  annullato: 'Annullato',
+}
+
+export interface RigaOrdineNoleggio {
+  attrezzatura_id: string
+  voce: string
+  quantita: number
+  unita: string
+  costo_unitario: number
+}
+
+export interface OrdineNoleggio {
+  id: string
+  evento_id: string
+  fornitore_id: string
+  righe: RigaOrdineNoleggio[]
+  importo: number
+  stato: StatoOrdineNoleggio
+  inviato_il: string | null
+  confermato_il: string | null
+  note: string | null
+  created_at: string
 }
 
 export const COMPETENZE = ['sala', 'bar', 'hostess', 'cucina', 'guardaroba', 'inglese', 'francese', 'tedesco', 'patente B', 'sommelier'] as const

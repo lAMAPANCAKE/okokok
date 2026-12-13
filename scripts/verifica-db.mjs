@@ -527,6 +527,70 @@ console.log('\nCopertura per mansione e inviti a ondate:')
   apertiC > 0 && chiusa.s === 'chiusa' && chiusa.n === apertiC ? pass('chiudere la campagna ritira gli inviti aperti') : fail('chiusura ' + JSON.stringify({ apertiC, chiusa }))
 }
 
+console.log('\nAttrezzature interne e a noleggio:')
+{
+  const evn = (await come(R, `insert into eventi (nome, data) values ('Gala noleggi', current_date + 30) returning id`)).rows[0].id
+  const fo = (await come(R, `insert into fornitori_noleggio (nome, telefono) values ('Noleggi Rossi', '3330000000') returning id`)).rows[0].id
+  const fo2 = (await come(R, `insert into fornitori_noleggio (nome) values ('Tovagliati Srl') returning id`)).rows[0].id
+  await deveFallire(R, `insert into fornitori_noleggio (nome) values ('  noleggi rossi ')`, 'fornitore con lo stesso nome')
+  const se = (await come(R, `insert into attrezzature (nome, reparto, costo_unitario, fornitore_id) values ('Sedia Tiffany', 'sala', 2.5, '${fo}') returning id`)).rows[0].id
+  const ta = (await come(R, `insert into attrezzature (nome, reparto, costo_unitario, fornitore_id) values ('Tovaglia 3x3', 'sala', 8, '${fo2}') returning id`)).rows[0].id
+  const sf = (await come(R, `insert into attrezzature (nome, costo_unitario) values ('Gazebo 4x4', 120) returning id`)).rows[0].id
+  await deveFallire(R, `insert into attrezzature (nome, costo_unitario) values ('Sedia tiffany', 1)`, 'articolo con lo stesso nome')
+  await deveFallire(R, `insert into attrezzature (nome, costo_unitario) values ('Prova', -1)`, 'costo negativo')
+  await come(R, `insert into liste_carico (evento_id, voci) values ('${evn}', '[
+    {"chiave":"a","reparto":"sala","voce":"Sedia Tiffany","quantita":100,"caricato":false,"attrezzatura_id":"${se}"},
+    {"chiave":"b","reparto":"sala","voce":"Tovaglia 3x3","quantita":12,"caricato":false,"attrezzatura_id":"${ta}"},
+    {"chiave":"c","reparto":"allestimento","voce":"Gazebo","quantita":2,"caricato":false,"attrezzatura_id":"${sf}"},
+    {"chiave":"d","reparto":"sala","voce":"Piatti","quantita":50,"caricato":false,"attrezzatura_id":"non-un-uuid"},
+    {"chiave":"e","reparto":"sala","voce":"Sedia extra","quantita":"tante","caricato":false,"attrezzatura_id":"${se}"}]')`)
+  const stima = (await come(R, `select fornitore_id, importo::float i from stima_noleggio_evento where evento_id = '${evn}' order by importo`)).rows
+  const per = Object.fromEntries(stima.map((r) => [r.fornitore_id ?? 'senza', r.i]))
+  stima.length === 3 && per[fo] === 250 && per[fo2] === 96 && per.senza === 240
+    ? pass('stima noleggio per fornitore dalla lista (voci non collegate o non numeriche ignorate)') : fail('stima ' + JSON.stringify(stima))
+  let rep = (await come(R, `select costo_noleggi::float c, noleggi_da_confermare n from report_eventi where evento_id = '${evn}'`)).rows[0]
+  rep.c === 0 && rep.n === 3 ? pass('report: 3 noleggi da confermare, nessun costo contato') : fail('report noleggi ' + JSON.stringify(rep))
+  const o1 = (await come(R, `insert into ordini_noleggio (evento_id, fornitore_id, importo) values ('${evn}', '${fo}', 250) returning id`)).rows[0].id
+  await deveFallire(R, `insert into ordini_noleggio (evento_id, fornitore_id) values ('${evn}', '${fo}')`, 'secondo ordine attivo allo stesso fornitore per lo stesso evento')
+  await come(R, `update ordini_noleggio set stato = 'confermato', importo = 230 where id = '${o1}'`)
+  const od = (await come(R, `select inviato_il is not null i, confermato_il is not null c from ordini_noleggio where id = '${o1}'`)).rows[0]
+  od.i && od.c ? pass('confermare un ordine registra le date di invio e conferma') : fail('date ordine ' + JSON.stringify(od))
+  await come(R, `update attrezzature set fornitore_id = '${fo2}' where id = '${sf}'`)
+  await come(R, `insert into ordini_noleggio (evento_id, fornitore_id, importo, stato) values ('${evn}', '${fo2}', 336, 'confermato')`)
+  rep = (await come(R, `select costo_noleggi::float c, noleggi_da_confermare n from report_eventi where evento_id = '${evn}'`)).rows[0]
+  rep.c === 566 && rep.n === 0 ? pass('report: costi dagli ordini confermati (importo di fattura), nulla da confermare') : fail('report noleggi confermati ' + JSON.stringify(rep))
+  await come(R, `update ordini_noleggio set stato = 'annullato' where id = '${o1}'`)
+  await come(R, `insert into ordini_noleggio (evento_id, fornitore_id, importo) values ('${evn}', '${fo}', 250)`)
+  rep = (await come(R, `select costo_noleggi::float c, noleggi_da_confermare n from report_eventi where evento_id = '${evn}'`)).rows[0]
+  rep.c === 336 && rep.n === 1 ? pass('ordine annullato e rifatto: torna da confermare') : fail('report dopo annullo ' + JSON.stringify(rep))
+  // Attrezzatura interna: 80 sedie proprie, due eventi lo stesso giorno
+  const sp = (await come(R, `insert into attrezzature (nome, reparto, quantita_propria, costo_unitario, fornitore_id) values ('Sedia pieghevole', 'sala', 80, 1.5, '${fo}') returning id`)).rows[0].id
+  const g1 = (await come(R, `insert into eventi (nome, data) values ('Pranzo A', current_date + 40) returning id`)).rows[0].id
+  const g2 = (await come(R, `insert into eventi (nome, data) values ('Cena B', current_date + 40) returning id`)).rows[0].id
+  const g3 = (await come(R, `insert into eventi (nome, data) values ('Altro giorno', current_date + 41) returning id`)).rows[0].id
+  await come(R, `insert into liste_carico (evento_id, voci) values
+    ('${g1}', '[{"chiave":"a","reparto":"sala","voce":"Sedie","quantita":50,"caricato":false,"attrezzatura_id":"${sp}"}]'),
+    ('${g2}', '[{"chiave":"a","reparto":"sala","voce":"Sedie","quantita":60,"caricato":false,"attrezzatura_id":"${sp}"}]'),
+    ('${g3}', '[{"chiave":"a","reparto":"sala","voce":"Sedie","quantita":70,"caricato":false,"attrezzatura_id":"${sp}"}]')`)
+  const fab = async () => Object.fromEntries((await come(R, `select evento_id, da_noleggiare::int d from fabbisogno_attrezzature where attrezzatura_id = '${sp}'`)).rows.map((r) => [r.evento_id, r.d]))
+  let f = await fab()
+  f[g1] === 0 && f[g2] === 30 && f[g3] === 0
+    ? pass('pezzi propri contesi nello stesso giorno: vanno al primo evento, il secondo noleggia solo i 30 che mancano; altri giorni liberi') : fail('fabbisogno ' + JSON.stringify(f))
+  await come(R, `update eventi set stato = 'annullato' where id = '${g2}'`)
+  f = await fab()
+  f[g1] === 0 && f[g2] === undefined ? pass('un evento annullato libera i pezzi propri') : fail('annullato ' + JSON.stringify(f))
+  await come(R, `update attrezzature set fornitore_id = null, quantita_propria = 60 where id = '${sp}'`)
+  await come(R, `update liste_carico set voci = jsonb_set(voci, '{0,quantita}', '75') where evento_id = '${g3}'`)
+  const sf3 = (await come(R, `select fornitore_id, pezzi::int p from stima_noleggio_evento where evento_id = '${g3}'`)).rows
+  const rep3 = (await come(R, `select noleggi_da_confermare n from report_eventi where evento_id = '${g3}'`)).rows[0]
+  sf3.length === 1 && sf3[0].fornitore_id === null && sf3[0].p === 15 && rep3.n === 1
+    ? pass('solo interno senza fornitore: i 15 pezzi mancanti restano segnalati e il margine è parziale') : fail('mancanti ' + JSON.stringify({ sf3, rep3 }))
+  await deveFallire(R, `delete from fornitori_noleggio where id = '${fo}'`, 'eliminare un fornitore con ordini')
+  ;(await come(C1, `select (select count(*) from attrezzature) + (select count(*) from fornitori_noleggio) + (select count(*) from ordini_noleggio) + (select count(*) from stima_noleggio_evento) n`)).rows[0].n == 0
+    ? pass('il collaboratore non vede catalogo, fornitori, ordini né stime') : fail('noleggi visibili al collaboratore')
+  await come(C1, `insert into attrezzature (nome) values ('Intruso')`).then(() => fail('collaboratore inserisce in catalogo'), () => pass('il collaboratore non scrive nel catalogo'))
+}
+
 console.log('\nScript DEMO commerciale:')
 try {
   const seed = readFileSync(join(dir, '..', 'seed-demo-fase3.sql'), 'utf8')
