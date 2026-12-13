@@ -107,6 +107,17 @@ await come(R, `insert into ordini_servizio (evento_id, menu, scaletta) values ('
 await come(C1, `update ordini_servizio set note = 'x' where evento_id = '${ev}'`)
 ;(await come(R, `select coalesce(note, '') n from ordini_servizio where evento_id = '${ev}'`)).rows[0].n === '' ? pass('il collaboratore non modifica l’ordine di servizio') : fail('collaboratore modifica ordine')
 await deveFallire(R, `insert into ordini_servizio (evento_id, menu) values ('${ev}', '{}')`, 'menù che non è un elenco')
+await come(R, `update ordini_servizio set tipologia = 'Matrimonio', ospiti_adulti = 120, ospiti_bambini = 6, maltempo = true,
+  spazi = '[{"momento":"Aperitivo","bel_tempo":"Giardino","maltempo":"Sala interna"}]', ranghi = '[{"nome":"Gruppo A","arrivo":"17:30","numero":8}]' where evento_id = '${ev}'`)
+const os2 = (await come(C1, `select tipologia, ospiti_adulti, maltempo, jsonb_array_length(spazi) s, jsonb_array_length(ranghi) r from ordini_servizio where evento_id = '${ev}'`)).rows[0]
+os2?.tipologia === 'Matrimonio' && os2.ospiti_adulti === 120 && os2.maltempo === true && os2.s === 1 && os2.r === 1 ? pass('testata, spazi con piano maltempo e ranghi visibili al confermato') : fail('ordine completo ' + JSON.stringify(os2))
+await deveFallire(R, `update ordini_servizio set ospiti_bambini = -1 where evento_id = '${ev}'`, 'ospiti negativi')
+await deveFallire(R, `update ordini_servizio set tavoli = '{}' where evento_id = '${ev}'`, 'tavoli che non sono un elenco')
+await come(R, `insert into storage.objects (bucket_id, name) values ('ordini-servizio', '${ev}/operativo.pdf')`)
+pass('lo staff carica un allegato nella cartella dell’evento')
+await deveFallire(C1, `insert into storage.objects (bucket_id, name) values ('ordini-servizio', '${ev}/mio.pdf')`, 'allegato caricato da un collaboratore')
+const vede = async (u) => (await come(u, `select count(*)::int n from storage.objects where bucket_id = 'ordini-servizio'`)).rows[0].n
+;(await vede(C1)) === 1 && (await vede(C2)) === 0 && (await vede(X)) === 0 ? pass('allegati visibili solo a staff e turni confermati dell’evento') : fail('visibilità allegati')
 console.log('\nGruppo di lavoro:')
 await come(R, `update eventi set punto_ritrovo = 'Ingresso di servizio', ora_ritrovo = '17:30', divisa = 'Camicia bianca', referente = 'Paolo 333' where id = '${ev}'`)
 ;(await come(C1, `select punto_ritrovo p, ora_ritrovo::text o, divisa d from eventi where id = '${ev}'`)).rows[0]?.p === 'Ingresso di servizio' ? pass('il collaboratore con turno vede punto di ritrovo e divisa') : fail('ritrovo non visibile')
@@ -161,9 +172,9 @@ console.log('\nStorage foto:')
 await come(C1, `insert into storage.objects (bucket_id, name) values ('foto-profilo', '${C1}/foto.jpg')`)
 pass('collaboratore carica nella propria cartella')
 await deveFallire(C1, `insert into storage.objects (bucket_id, name) values ('foto-profilo', '${C2}/foto.jpg')`, 'caricamento nella cartella altrui')
-const fotoC2 = (await come(C2, `select count(*)::int n from storage.objects`)).rows[0].n
+const fotoC2 = (await come(C2, `select count(*)::int n from storage.objects where bucket_id = 'foto-profilo'`)).rows[0].n
 fotoC2 === 0 ? pass('collaboratore non vede foto altrui') : fail('foto altrui visibili')
-const fotoR = (await come(R, `select count(*)::int n from storage.objects`)).rows[0].n
+const fotoR = (await come(R, `select count(*)::int n from storage.objects where bucket_id = 'foto-profilo'`)).rows[0].n
 fotoR === 1 ? pass('responsabile vede le foto del roster') : fail('responsabile non vede foto')
 
 // ============================ Fase 2 ============================
