@@ -24,7 +24,7 @@ export const LIVELLI: Livello[] = [
   { id: 'palco', nome: 'Palco e spettacolo', colore: '#d4202f' },
   { id: 'schermi', nome: 'Schermi e regia', colore: '#9aa0a6' },
   { id: 'cocktail', nome: 'Tavoli alti', colore: '#f2a654' },
-  { id: 'servizio', nome: 'Bar e buffet', colore: '#c07a3a' },
+  { id: 'servizio', nome: 'Bar e servizio', colore: '#c07a3a' },
   { id: 'cerimonia', nome: 'Cerimonia', colore: '#e8a3b5' },
   { id: 'decoro', nome: 'Decoro e struttura', colore: '#6fb7ff' },
   { id: 'esterno', nome: 'Esterno', colore: '#3f7a3a' },
@@ -82,7 +82,7 @@ function nomeBreve(tipo: TipoArredo, n: number) {
   const nomi: Partial<Record<TipoArredo, [string, string]>> = {
     cocktail: ['tavolo alto', 'tavoli alti'], schermo: ['schermo', 'schermi'], dj: ['regia', 'regie'], palco: ['palco', 'palchi'],
     palco_americana: ['palco', 'palchi'], bar: ['bancone', 'banconi'], buffet: ['buffet', 'buffet'], colonna: ['pilastro', 'pilastri'],
-    pianta: ['pianta', 'piante'], photobooth: ['photo booth', 'photo booth'], cassa: ['cassa', 'casse'], pista: ['pista', 'piste'],
+    pianta: ['pianta', 'piante'], tenda: ['tenda', 'tende'], guardaroba: ['guardaroba', 'guardaroba'], sbarazzo: ['sbarazzo', 'sbarazzi'], photobooth: ['photo booth', 'photo booth'], cassa: ['cassa', 'casse'], pista: ['pista', 'piste'],
   }
   const nome = nomi[tipo] ?? [voceCatalogo(tipo).nome.toLowerCase(), voceCatalogo(tipo).nome.toLowerCase()]
   return n === 1 ? nome[0] : nome[1]

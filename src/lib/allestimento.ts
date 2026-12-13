@@ -11,7 +11,7 @@ export type TipoArredo =
   | 'pianta' | 'colonna'
   | 'sposi' | 'fila' | 'arco' | 'tappeto' | 'tableau' | 'confettata' | 'photobooth' | 'lanterna'
   | 'gazebo' | 'albero' | 'siepe' | 'giardino' | 'vialetto' | 'porta'
-  | 'palloncini' | 'arco_palloncini' | 'regali' | 'coffee' | 'pianoforte' | 'schermo' | 'leggio' | 'rollup'
+  | 'palloncini' | 'arco_palloncini' | 'regali' | 'coffee' | 'guardaroba' | 'sbarazzo' | 'tenda' | 'pianoforte' | 'schermo' | 'leggio' | 'rollup'
 
 export type Pavimento = 'parquet' | 'marmo' | 'cotto' | 'cemento' | 'moquette' | 'prato'
 
@@ -109,6 +109,8 @@ export const CATALOGO: VoceCatalogo[] = [
   { tipo: 'confettata', nome: 'Confettata', categoria: 'Servizio', dettaglio: 'tavolo Ø120 con vasi di confetti' },
   { tipo: 'tableau', nome: 'Tableau de mariage', categoria: 'Servizio', dettaglio: 'pannello su cavalletto' },
   { tipo: 'coffee', nome: 'Coffee station', categoria: 'Servizio', dettaglio: 'thermos, tazze e pasticceria', lunghezza: { iniziale: 2.4, min: 1.2, max: 10 } },
+  { tipo: 'guardaroba', nome: 'Guardaroba', categoria: 'Servizio', dettaglio: 'bancone con due file di appendiabiti, lunghezza a scelta', lunghezza: { iniziale: 4, min: 2, max: 16 } },
+  { tipo: 'sbarazzo', nome: 'Area sbarazzo', categoria: 'Servizio', dettaglio: 'tavoli con cassette, piatti sporchi e bidoni della differenziata', lunghezza: { iniziale: 4, min: 2, max: 12 } },
   { tipo: 'regali', nome: 'Tavolo regali', categoria: 'Servizio', dettaglio: '120×60 con pacchi' },
   { tipo: 'palco', nome: 'Palco / pedana', categoria: 'Intrattenimento', dettaglio: '400×300, alto 40', lunghezza: { iniziale: 4, min: 2, max: 16 } },
   { tipo: 'palco_americana', nome: 'Palco con americana ad anello', categoria: 'Intrattenimento', dettaglio: 'pedana quadrata alta 60 (ruotala di 45° per il rombo), americana tonda con fari sopra', lunghezza: { iniziale: 5, min: 2, max: 12 } },
@@ -122,6 +124,7 @@ export const CATALOGO: VoceCatalogo[] = [
   { tipo: 'photobooth', nome: 'Photo booth', categoria: 'Intrattenimento', dettaglio: 'parete fiorita 240×240' },
   { tipo: 'pianta', nome: 'Pianta in vaso', categoria: 'Decoro', dettaglio: 'in vaso, alta 160' },
   { tipo: 'colonna', nome: 'Colonna / pilastro', categoria: 'Decoro', dettaglio: '40×40, alta come le pareti' },
+  { tipo: 'tenda', nome: 'Tenda nera', categoria: 'Decoro', dettaglio: 'tendaggio in velluto alto 5 m, per dividere o coprire, lunghezza a scelta', lunghezza: { iniziale: 6, min: 1, max: 40 } },
   { tipo: 'palloncini', nome: 'Palloncini', categoria: 'Decoro', dettaglio: 'composizione da 7, con peso' },
   { tipo: 'arco_palloncini', nome: 'Arco di palloncini', categoria: 'Decoro', dettaglio: 'per ingresso o torta, larghezza a scelta', lunghezza: { iniziale: 3, min: 1.5, max: 8 } },
   { tipo: 'porta', nome: 'Portone / vetrata', categoria: 'Decoro', dettaglio: '220×280, da appoggiare alla parete' },
@@ -288,7 +291,7 @@ export const A_TERRA = new Set<TipoArredo>(['giardino', 'vialetto', 'tappeto', '
 /** Mezza profondità (m) degli arredi a lunghezza variabile, sedie comprese. */
 const PROFONDITA: Partial<Record<TipoArredo, (l: number) => number>> = {
   giardino: (l) => l * 0.35, palco: (l) => Math.max(2, l * 0.75) / 2 + 0.4, pista: (l) => l / 2, palco_americana: (l) => l / 2 + 0.3, gazebo: (l) => l / 2,
-  imperiale: () => 1.3, sposi: () => 1.1, siepe: () => 0.4, vialetto: () => 1, tappeto: () => 0.7,
+  imperiale: () => 1.3, sposi: () => 1.1, guardaroba: () => 1.2, sbarazzo: () => 1.1, tenda: () => 0.15, siepe: () => 0.4, vialetto: () => 1, tappeto: () => 0.7,
 }
 
 /** Rettangolo che contiene pareti e arredi: [minX, minZ, maxX, maxZ]. */
