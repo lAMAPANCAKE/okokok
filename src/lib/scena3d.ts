@@ -30,7 +30,7 @@ const PASSO_GRIGLIA = 0.25
 // ---------------------------------------------------------------------------
 type Materiale = 'tovaglia' | 'oro' | 'cuscino' | 'legno' | 'legnoScuro' | 'nero' | 'metallo' | 'piatto' | 'foglie' | 'vaso' | 'fiori' | 'intonaco' | 'torta' | 'tessuto' | 'pista' | 'palco'
   | 'prato' | 'ghiaia' | 'telo' | 'vetro' | 'candela' | 'corteccia' | 'siepe' | 'fioriBianchi'
-  | 'laccato' | 'schermo' | 'rollup' | 'blu' | 'giallo' | 'frassino' | 'paglia' | 'frassinoFine' | 'pagliaFine'
+  | 'laccato' | 'velluto' | 'schermo' | 'rollup' | 'blu' | 'giallo' | 'frassino' | 'paglia' | 'frassinoFine' | 'pagliaFine'
 
 const mat = (colore: string, roughness = 0.8, metalness = 0, extra: THREE.MeshStandardMaterialParameters = {}) =>
   new THREE.MeshStandardMaterial({ color: colore, roughness, metalness, ...extra })
@@ -466,6 +466,58 @@ function costruisciParti(o: Oggetto, altezzaPareti: number): Parte[] {
         [scatola(lunghezza + 0.1, 0.05, 0.75, 0, 1.075, -0.05), 'legnoScuro'],
         [unisci(Array.from({ length: Math.floor(lunghezza / 0.25) }, (_, i) => cilindro(0.035, 0.035, 0.28, -lunghezza / 2 + 0.15 + i * 0.25, 1.24, 0.1, 10))), 'foglie'],
       ]
+    case 'guardaroba': {
+      // Bancone davanti (+Z), dietro due file di appendiabiti con le giacche
+      const l = lunghezza
+      const giacche: THREE.BufferGeometry[] = [], scure: THREE.BufferGeometry[] = []
+      const aste: THREE.BufferGeometry[] = []
+      for (const z of [-0.35, -0.95]) {
+        aste.push(scatola(l - 0.1, 0.03, 0.03, 0, 1.75, z))
+        for (const x of [-l / 2 + 0.1, l / 2 - 0.1]) aste.push(cilindro(0.02, 0.02, 1.75, x, 0.875, z, 8), scatola(0.04, 0.03, 0.5, x, 0.015, z))
+        const n = Math.floor((l - 0.3) / 0.12)
+        for (let i = 0; i < n; i++) (i % 3 ? giacche : scure).push(scatola(0.06, 0.95 - (i % 4) * 0.08, 0.48, -l / 2 + 0.2 + i * 0.12, 1.22 - (0.95 - (i % 4) * 0.08) / 2 + 0.5, z))
+      }
+      return [
+        [scatola(l, 1.05, 0.55, 0, 0.525, 0.45), 'legno'],
+        [scatola(l + 0.06, 0.04, 0.65, 0, 1.07, 0.43), 'legnoScuro'],
+        [unisci(aste), 'metallo'],
+        ...(giacche.length ? [[unisci(giacche), 'tessuto'] as Parte] : []),
+        ...(scure.length ? [[unisci(scure), 'nero'] as Parte] : []),
+      ]
+    }
+    case 'sbarazzo': {
+      // Due tavoli con cassette di bicchieri e pile di piatti, dietro i bidoni della differenziata
+      const l = lunghezza, t = Math.min(1.8, l / 2 - 0.1)
+      const cassette: THREE.BufferGeometry[] = [], bicchieri: THREE.BufferGeometry[] = [], piatti: THREE.BufferGeometry[] = []
+      for (const cx of [-l / 4, l / 4]) {
+        for (let k = 0; k < 3; k++) {
+          const x = cx - t / 2 + 0.3 + k * ((t - 0.6) / 2)
+          for (let s = 0; s < 2; s++) cassette.push(scatola(0.5, 0.1, 0.5, x, 0.81 + s * 0.11, 0.05))
+          for (let i = 0; i < 9; i++) bicchieri.push(cilindro(0.035, 0.03, 0.12, x - 0.15 + (i % 3) * 0.15, 1.08, 0.05 - 0.15 + Math.floor(i / 3) * 0.15, 8))
+        }
+        for (let p = 0; p < 2; p++) for (let i = 0; i < 8; i++) piatti.push(cilindro(0.13, 0.11, 0.018, cx + (p ? 0.35 : -0.35), 0.775 + i * 0.02, 0.3, 16))
+      }
+      return [
+        [unisci([-l / 4, l / 4].map((cx) => scatola(t, 0.76, 0.8, cx, 0.38, 0.05))), 'tovaglia'],
+        [unisci(cassette), 'tessuto'],
+        [unisci(bicchieri), 'vetro'],
+        [unisci(piatti), 'piatto'],
+        [cilindro(0.3, 0.27, 0.9, -0.8, 0.45, -0.75), 'giallo'],
+        [cilindro(0.3, 0.27, 0.9, 0, 0.45, -0.75), 'blu'],
+        [cilindro(0.3, 0.27, 0.9, 0.8, 0.45, -0.75), 'metallo'],
+      ]
+    }
+    case 'tenda': {
+      // Tendaggio in velluto nero con le pieghe, appeso a un binario
+      const h = Math.min(5, altezzaPareti)
+      const pieghe: THREE.BufferGeometry[] = []
+      const n = Math.max(2, Math.round(lunghezza / 0.22))
+      for (let i = 0; i < n; i++) pieghe.push(pezzo(new THREE.CylinderGeometry(0.07, 0.07, h - 0.05, 8, 1, false, 0, Math.PI), -lunghezza / 2 + ((i + 0.5) * lunghezza) / n, (h - 0.05) / 2, 0, i % 2 ? Math.PI : 0))
+      return [
+        [unisci([scatola(lunghezza, h - 0.05, 0.03, 0, (h - 0.05) / 2, 0), ...pieghe]), 'velluto'],
+        [scatola(lunghezza + 0.1, 0.05, 0.08, 0, h, 0), 'metallo'],
+      ]
+    }
     case 'torta':
       return [
         [cilindro(0.42, 0.48, 0.76, 0, 0.38, 0, 32), 'tovaglia'],
@@ -737,7 +789,7 @@ function fioriSu(punti: [number, number, number][], r = 0.12): Parte[] {
   ]
 }
 
-const chiaveOggetto = (o: Oggetto, altezza: number) => `${o.tipo}|${o.sedie ?? ''}|${o.lunghezza ?? ''}|${o.tipo === 'colonna' ? altezza : ''}`
+const chiaveOggetto = (o: Oggetto, altezza: number) => `${o.tipo}|${o.sedie ?? ''}|${o.lunghezza ?? ''}|${['colonna', 'tenda', 'palco_americana'].includes(o.tipo) ? altezza : ''}`
 
 // ---------------------------------------------------------------------------
 // Scena
@@ -786,6 +838,7 @@ function creaMateriali(): Record<Materiale, THREE.MeshStandardMaterial> {
     siepe: mat('#2f5e2c', 1, 0, { map: textureCanvas(128, (c, d) => { c.fillStyle = '#2f5e2c'; c.fillRect(0, 0, d, d); rumore(c, d, 3000, ['#24501f', '#3f7a3a', '#4a8a42'], 4) }) }),
     fioriBianchi: mat('#fbf7f0', 0.7, 0, { flatShading: true }),
     laccato: mat('#0d0f12', 0.12, 0.2),
+    velluto: mat('#101012', 1),
     schermo: mat('#eef4fb', 0.5, 0, { emissive: '#dbeafe', emissiveIntensity: 0.35 }),
     rollup: new THREE.MeshStandardMaterial({
       roughness: 0.6,

@@ -39,7 +39,7 @@ export interface ListaCarico {
 const TAVOLI_SALA: TipoArredo[] = ['tondo_150', 'tondo_180', 'rettangolare', 'quadrato', 'imperiale', 'sposi']
 const TAVOLI_SERVIZIO: TipoArredo[] = ['buffet', 'torta', 'confettata', 'regali', 'coffee']
 // Arredi del 3D che vanno caricati come allestimento (non tavoli, sedute o strutture della location)
-const ALLESTIMENTO: TipoArredo[] = ['palco', 'palco_americana', 'pista', 'dj', 'cassa', 'lounge', 'arco', 'arco_palloncini', 'palloncini', 'tappeto', 'lanterna', 'tableau', 'photobooth', 'gazebo', 'pianta', 'pianoforte', 'schermo', 'leggio', 'rollup']
+const ALLESTIMENTO: TipoArredo[] = ['palco', 'palco_americana', 'pista', 'dj', 'cassa', 'lounge', 'arco', 'arco_palloncini', 'palloncini', 'tappeto', 'lanterna', 'tableau', 'photobooth', 'gazebo', 'pianta', 'pianoforte', 'schermo', 'leggio', 'rollup', 'tenda', 'guardaroba']
 
 // Voci delle zone che appartengono a un reparto diverso da quello della zona
 const VOCI_ZONA_REPARTO: Partial<Record<ZonaSopralluogo['tipo'], Reparto>> = {
@@ -119,6 +119,16 @@ export function generaListaCarico(opz: {
     if (g.piattiniAperitivo) aggiungi('sala', 'Piattini per l’aperitivo', scorta(ospiti), 'pz', notaScorta)
     aggiungi('sala', 'Vassoi di servizio', Math.ceil(c / 10))
   }
+
+  // Sbarazzo: tavoli di appoggio, cassette per bicchieri e piatti sporchi, bidoni e sacchi
+  const sbarazzo = conta(['sbarazzo'])
+  if (sbarazzo) {
+    aggiungi('sala', 'Tavoli per lo sbarazzo', sbarazzo * 2)
+    aggiungi('sala', 'Cassette portabicchieri', Math.max(sbarazzo * 6, Math.ceil(c / 12)))
+    aggiungi('sala', 'Bidoni per la differenziata', sbarazzo * 3)
+    aggiungi('consumabili', 'Sacchi per la differenziata', Math.max(10, Math.ceil(ospiti / 10)))
+  }
+  if (conta(['guardaroba'])) aggiungi('consumabili', 'Talloncini numerati per il guardaroba', scorta(ospiti), 'pz', notaScorta)
 
   // ---- Bar (beverage)
   const banconi = Math.max(conta(['bar']), opz.zone.filter((z) => z.tipo === 'bar').length)
