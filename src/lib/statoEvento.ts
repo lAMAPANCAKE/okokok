@@ -68,7 +68,7 @@ export function vociStato(s: SorgenteStato): VoceStato[] {
 
   const c = s.copertura
   voci.push({
-    chiave: 'personale', etichetta: 'Personale', to: `/eventi/${id}`,
+    chiave: 'personale', etichetta: 'Personale', to: `/eventi/${id}#personale`,
     stato: !c || !c.richiesti ? 'mancante' : c.mancanti > 0 ? (c.confermati > 0 ? 'parziale' : 'mancante') : 'completo',
     dettaglio: !c || !c.richiesti ? 'Nessun fabbisogno inserito' : `${c.confermati}/${c.richiesti} confermati${c.in_attesa ? ` · ${c.in_attesa} in attesa` : ''}`,
   })
