@@ -1,6 +1,6 @@
 import { supabase } from './supabase'
 
-export type BucketPrivato = 'documenti' | 'ricevute' | 'sopralluoghi'
+export type BucketPrivato = 'documenti' | 'ricevute' | 'sopralluoghi' | 'ordini-servizio'
 
 export const TIPI_FILE_ACCETTATI = 'image/jpeg,image/png,image/webp,image/heic,application/pdf'
 const DIMENSIONE_MASSIMA = 10 * 1024 * 1024

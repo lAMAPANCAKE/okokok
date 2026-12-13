@@ -1,7 +1,7 @@
 // Lista di carico dell'evento: attrezzature e materiali divisi per reparto,
 // calcolati da sala 3D (tavoli, sedie, coperti), menù dell'ordine di servizio e zone del sopralluogo.
 import { normalizzaAllestimento, riepilogo, voceCatalogo, type Allestimento, type TipoArredo } from './allestimento'
-import type { Piatto } from './ordineServizio'
+import { PORTATE, type Piatto } from './ordineServizio'
 import type { ZonaSopralluogo } from './zone'
 
 export type Reparto = 'sala' | 'bar' | 'cucina' | 'allestimento' | 'consumabili'
@@ -50,8 +50,9 @@ const GIA_CALCOLATE = /tavoli|sedie|tovagli|mise en place|centrotavola/i
 
 /** Giri di piatti, posate e bicchieri per portata (per coperto). */
 function giri(menu: Piatto[]) {
-  const portate = new Set(menu.map((m) => m.portata))
-  // Senza menù: servizio classico con antipasto, primo, secondo e dolce
+  // Contano solo le portate riconosciute (i momenti con nomi liberi, es. "Cena placée", e il bere no)
+  const portate = new Set(menu.filter((m) => m.tipo !== 'bere').map((m) => m.portata).filter((x) => PORTATE.includes(x)))
+  // Senza menù riconoscibile: servizio classico con antipasto, primo, secondo e dolce
   const p = portate.size ? portate : new Set(['Antipasti', 'Primi', 'Secondi', 'Dessert'])
   const g = { piani: 0, fondi: 0, dessert: 0, forchette: 0, coltelli: 0, cucchiai: 0, posateDessert: 0, tazzine: 0, piattiniAperitivo: 0 }
   if (p.has('Antipasti')) { g.piani++; g.forchette++; g.coltelli++ }

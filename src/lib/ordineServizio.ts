@@ -1,9 +1,41 @@
-// Ordine di servizio dell'evento: scaletta, menù con allergeni, intolleranze, checklist.
+// Ordine di servizio dell'evento, sul modello degli operativi reali dei catering:
+// testata e contatti, programma (ospiti e lavori, anche il giorno prima), spazi con piano
+// maltempo, momenti con menù e beverage, allergie per tavolo/persona, tavoli, logistica,
+// ranghi del personale, checklist, allegati.
 
-export interface RigaScaletta { ora: string; attivita: string; zona?: string; note?: string }
-export interface Piatto { portata: string; piatto: string; allergeni: number[]; note?: string }
-export interface Intolleranza { tipo: string; numero: number; note?: string }
+/** Chi è coinvolto in una riga del programma: gli ospiti vedono un evento, lo staff un lavoro. */
+export const CHI = ['Ospiti', 'Tutti', 'Cucina', 'Sala', 'Bar', 'Logistica', 'Fornitore'] as const
+export const GIORNI = [
+  { v: 'prima', nome: 'Giorno prima' },
+  { v: 'evento', nome: 'Giorno dell’evento' },
+  { v: 'dopo', nome: 'Giorno dopo' },
+] as const
+export type Giorno = (typeof GIORNI)[number]['v']
+
+export interface RigaScaletta { ora: string; attivita: string; zona?: string; note?: string; chi?: string; giorno?: Giorno }
+/** Alternativa a un piatto per una parte degli ospiti (es. 3 celiaci, 5 bambini). */
+export interface Alternativa { numero: number; per: string; piatto: string }
+export interface Piatto {
+  portata: string
+  piatto: string
+  allergeni: number[]
+  note?: string
+  /** 'bere' per vini, cocktail e bevande del momento */
+  tipo?: 'cibo' | 'bere'
+  quantita?: string
+  stoviglie?: string
+  abbinamento?: string
+  a_cura_di?: string
+  alternative?: Alternativa[]
+}
+export interface Intolleranza { tipo: string; numero: number; note?: string; tavolo?: string; persona?: string; staff?: boolean; soluzione?: string }
 export interface VoceChecklistMontaggio { zona: string; voce: string; fatto: boolean }
+export interface Spazio { momento: string; bel_tempo: string; maltempo?: string; note?: string }
+export interface Momento { nome: string; ora?: string; durata?: string; luogo?: string; servizio?: string; note?: string }
+export interface Tavolo { nome: string; pax: number; note?: string }
+export interface VoceLogistica { voce: string; valore: string }
+export interface Rango { nome: string; numero?: number; arrivo?: string; operativi?: string; fine?: string; referente?: string; compito?: string; membri?: string }
+export interface Allegato { nome: string; path: string; tipo?: string; dimensione?: number }
 
 export interface OrdineServizio {
   evento_id: string
@@ -13,8 +45,44 @@ export interface OrdineServizio {
   checklist: VoceChecklistMontaggio[]
   dress_code: string | null
   note: string | null
+  tipologia: string | null
+  stile: string | null
+  menu_scelto: string | null
+  riferimento: string | null
+  revisione: string | null
+  compilato_da: string | null
+  ospiti_adulti: number | null
+  ospiti_bambini: number | null
+  seggioloni: number | null
+  pasti_staff_pranzo: number | null
+  pasti_staff_cena: number | null
+  pasti_staff_note: string | null
+  agenzia: string | null
+  agenzia_contatto: string | null
+  agenzia_telefono: string | null
+  location_contatto: string | null
+  location_telefono: string | null
+  indirizzo: string | null
+  accessi: string | null
+  briefing_ora: string | null
+  regole: string | null
+  maltempo: boolean
+  spazi: Spazio[]
+  momenti: Momento[]
+  tavoli: Tavolo[]
+  logistica: VoceLogistica[]
+  ranghi: Rango[]
+  allegati: Allegato[]
   updated_at?: string
 }
+
+/** Campi di testo della testata, nell'ordine in cui si compilano. */
+export const CAMPI_TESTO = [
+  'tipologia', 'stile', 'menu_scelto', 'riferimento', 'revisione', 'compilato_da', 'pasti_staff_note',
+  'agenzia', 'agenzia_contatto', 'agenzia_telefono', 'location_contatto', 'location_telefono', 'indirizzo', 'accessi',
+  'regole', 'dress_code', 'note',
+] as const
+export const CAMPI_NUMERO = ['ospiti_adulti', 'ospiti_bambini', 'seggioloni', 'pasti_staff_pranzo', 'pasti_staff_cena'] as const
 
 /** I 14 allergeni del Reg. UE 1169/2011 (Allegato II), con il numero usato nei menù. */
 export const ALLERGENI: { n: number; nome: string; breve: string }[] = [
@@ -70,6 +138,69 @@ export function scalettaTipo(nome: string, oraInizio: string | null): RigaScalet
   return (SCALETTE[nome] ?? []).map(([delta, attivita]) => ({ ora: aOra(base + delta), attivita }))
 }
 
-export const ordinaScaletta = (s: RigaScaletta[]) => [...s].sort((a, b) => (a.ora || '99').localeCompare(b.ora || '99'))
+const ordineGiorno = (g?: Giorno) => (g === 'prima' ? 0 : g === 'dopo' ? 2 : 1)
+/** Programma in ordine: giorno prima, giorno dell'evento, giorno dopo; poi per ora (le righe senza ora in fondo). */
+export const ordinaScaletta = (s: RigaScaletta[]) =>
+  [...s].sort((a, b) => ordineGiorno(a.giorno) - ordineGiorno(b.giorno) || (a.ora || '99').localeCompare(b.ora || '99'))
 
-export const ordineVuoto = (eventoId: string): OrdineServizio => ({ evento_id: eventoId, scaletta: [], menu: [], intolleranze: [], checklist: [], dress_code: null, note: null })
+export const ordineVuoto = (eventoId: string): OrdineServizio => ({
+  evento_id: eventoId, scaletta: [], menu: [], intolleranze: [], checklist: [], dress_code: null, note: null,
+  tipologia: null, stile: null, menu_scelto: null, riferimento: null, revisione: null, compilato_da: null,
+  ospiti_adulti: null, ospiti_bambini: null, seggioloni: null, pasti_staff_pranzo: null, pasti_staff_cena: null, pasti_staff_note: null,
+  agenzia: null, agenzia_contatto: null, agenzia_telefono: null, location_contatto: null, location_telefono: null, indirizzo: null, accessi: null,
+  briefing_ora: null, regole: null, maltempo: false, spazi: [], momenti: [], tavoli: [], logistica: [], ranghi: [], allegati: [],
+})
+
+/** Un ordine letto dal database, con i campi mancanti (ordini vecchi) riempiti. */
+export const normalizzaOrdine = (eventoId: string, riga: Partial<OrdineServizio> | null): OrdineServizio => {
+  const vuoto = ordineVuoto(eventoId)
+  if (!riga) return vuoto
+  const o = { ...vuoto } as unknown as Record<string, unknown>
+  for (const [k, v] of Object.entries(riga)) if (v !== null && v !== undefined) o[k] = v
+  return o as unknown as OrdineServizio
+}
+
+const testo = (v: string | null | undefined) => v?.trim() || null
+const piene = <T,>(lista: T[], campo: (x: T) => string | undefined) => lista.filter((x) => (campo(x) ?? '').trim())
+
+/** Il record da salvare: righe vuote tolte, testi rifilati, ore vuote a null. */
+export function ordineDaSalvare(o: OrdineServizio) {
+  const r: Record<string, unknown> = {
+    evento_id: o.evento_id,
+    scaletta: piene(o.scaletta, (x) => x.attivita),
+    menu: piene(o.menu, (x) => x.piatto).map((m) => ({ ...m, alternative: m.alternative?.filter((a) => a.piatto.trim() || a.per.trim()) })),
+    intolleranze: piene(o.intolleranze, (x) => x.tipo),
+    checklist: piene(o.checklist, (x) => x.voce),
+    spazi: piene(o.spazi, (x) => x.momento || x.bel_tempo),
+    momenti: piene(o.momenti, (x) => x.nome),
+    tavoli: piene(o.tavoli, (x) => x.nome),
+    logistica: piene(o.logistica, (x) => x.voce),
+    ranghi: piene(o.ranghi, (x) => x.nome || x.compito),
+    allegati: o.allegati,
+    maltempo: o.maltempo,
+    briefing_ora: o.briefing_ora || null,
+  }
+  for (const k of CAMPI_TESTO) r[k] = testo(o[k])
+  for (const k of CAMPI_NUMERO) r[k] = o[k] == null || Number.isNaN(o[k]) ? null : Math.max(0, Math.round(Number(o[k])))
+  return r
+}
+
+/** Copia di un ordine di un altro evento da usare come modello: niente allegati, checklist da rifare. */
+export function ordineDaModello(eventoId: string, modello: OrdineServizio): OrdineServizio {
+  return {
+    ...modello,
+    evento_id: eventoId,
+    checklist: modello.checklist.map((c) => ({ ...c, fatto: false })),
+    allegati: [],
+    maltempo: false,
+    riferimento: null,
+    revisione: null,
+    updated_at: undefined,
+  }
+}
+
+/** Ospiti totali: adulti + bambini, o la somma dei tavoli se la testata è vuota. */
+export function totaleOspiti(o: OrdineServizio) {
+  if (o.ospiti_adulti != null || o.ospiti_bambini != null) return (o.ospiti_adulti ?? 0) + (o.ospiti_bambini ?? 0)
+  return o.tavoli.reduce((s, t) => s + (Number(t.pax) || 0), 0) || null
+}
