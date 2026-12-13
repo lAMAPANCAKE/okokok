@@ -5,7 +5,7 @@ import { Avviso, Bottone, Caricamento, Input, Intestazione, Scheda } from '../..
 import { normalizzaAllestimento, riepilogo, type Allestimento } from '../../lib/allestimento'
 import { formatData } from '../../lib/format'
 import { REPARTI, aggiornaLista, generaListaCarico, type ListaCarico as Lista, type Reparto, type VoceCarico } from '../../lib/listaCarico'
-import type { Piatto } from '../../lib/ordineServizio'
+import { normalizzaOrdine, totaleOspiti, type OrdineServizio, type Piatto } from '../../lib/ordineServizio'
 import { scaricaPdfListaCarico } from '../../lib/pdfListaCarico'
 import { messaggioErrore, supabase } from '../../lib/supabase'
 import type { Attrezzatura, Evento, FornitoreNoleggio, OrdineNoleggio } from '../../lib/types'
@@ -62,6 +62,7 @@ export default function ListaCarico() {
     let allestimento: Partial<Allestimento> | null = null
     let zone: ZonaSopralluogo[] = []
     let menu: Piatto[] = []
+    let ordine: OrdineServizio | null = null
     let ospitiPreventivo: number | null = null
     let catalogo: Attrezzatura[] = []
     let fornitori: FornitoreNoleggio[] = []
@@ -92,7 +93,7 @@ export default function ListaCarico() {
       const [so, pv, os] = await Promise.all([
         supabase.from('sopralluoghi').select('id, allestimento').eq('evento_id', id),
         supabase.from('preventivi').select('sopralluogo_id, ospiti').eq('evento_id', id),
-        supabase.from('ordini_servizio').select('menu').eq('evento_id', id).maybeSingle(),
+        supabase.from('ordini_servizio').select('*').eq('evento_id', id).maybeSingle(),
       ])
       const preventivi = (pv.data ?? []) as { sopralluogo_id: string | null; ospiti: number | null }[]
       ospitiPreventivo = preventivi.find((p) => p.ospiti)?.ospiti ?? null
@@ -101,10 +102,12 @@ export default function ListaCarico() {
       if (daPreventivo.length) sopralluoghi = [...sopralluoghi, ...(((await supabase.from('sopralluoghi').select('id, allestimento').in('id', daPreventivo)).data ?? []) as typeof sopralluoghi)]
       allestimento = sopralluoghi.find((s) => s.allestimento)?.allestimento ?? null
       if (sopralluoghi.length) zone = ((await supabase.from('sopralluogo_zone').select('*').in('sopralluogo_id', sopralluoghi.map((s) => s.id)).order('ordine')).data ?? []) as ZonaSopralluogo[]
-      menu = ((os.data as { menu: Piatto[] } | null)?.menu ?? []) as Piatto[]
+      ordine = os.data ? normalizzaOrdine(id, os.data as Partial<OrdineServizio>) : null
+      menu = ordine?.menu ?? []
+      if (!ospitiPreventivo && ordine) ospitiPreventivo = totaleOspiti(ordine)
     }
     const copertiSala = allestimento ? riepilogo(normalizzaAllestimento(allestimento, null)).coperti : 0
-    return { evento: oppureErrore(ev) as Evento, lista: oppureErrore(li) as Lista | null, allestimento, zone, menu, copertiSala, ospitiPreventivo, catalogo, fornitori, ordini, impegnoAltri }
+    return { evento: oppureErrore(ev) as Evento, lista: oppureErrore(li) as Lista | null, allestimento, zone, menu, ordine, copertiSala, ospitiPreventivo, catalogo, fornitori, ordini, impegnoAltri }
   }, [id, isStaff])
 
   useEffect(() => {
@@ -132,7 +135,7 @@ export default function ListaCarico() {
 
   function genera() {
     const nuoveVoci = generaListaCarico({
-      allestimento: dati!.allestimento, zone: dati!.zone, menu: dati!.menu,
+      allestimento: dati!.allestimento, zone: dati!.zone, menu: dati!.menu, ordine: dati!.ordine,
       coperti: lista.coperti ?? 0, ospiti: lista.ospiti ?? 0, scortaPct: lista.scorta_pct,
     })
     if (!nuoveVoci.length) return setMessaggio({ tipo: 'info', testo: 'Indica coperti e ospiti, oppure collega un sopralluogo con l’allestimento 3D.' })

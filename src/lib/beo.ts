@@ -10,9 +10,9 @@ export type TipoDocumento = 'beo_sala' | 'beo_cucina' | 'beo_bar' | 'beo_logisti
 
 export const TIPI_DOCUMENTO: { tipo: TipoDocumento; nome: string; descrizione: string; interno: boolean }[] = [
   { tipo: 'beo_sala', nome: 'Sala', descrizione: 'Programma, spazi, menù con allergeni, tavoli, personale e carico di sala', interno: true },
-  { tipo: 'beo_cucina', nome: 'Cucina', descrizione: 'Menù con quantità e alternative, allergie, pasti staff, logistica cucina', interno: true },
+  { tipo: 'beo_cucina', nome: 'Cucina', descrizione: 'Menù con quantità e alternative, allergie, pasti staff, logistica e carico cucina', interno: true },
   { tipo: 'beo_bar', nome: 'Bar', descrizione: 'Beverage per momento, spazi, allergie, personale e carico bar', interno: true },
-  { tipo: 'beo_logistica', nome: 'Logistica', descrizione: 'Accessi e contatti, montaggio e smontaggio, checklist, carico completo', interno: true },
+  { tipo: 'beo_logistica', nome: 'Logistica', descrizione: 'Accessi e contatti, montaggio e smontaggio, checklist, carico di allestimento e consumabili', interno: true },
   { tipo: 'beo_cliente', nome: 'Cliente', descrizione: 'Programma per gli ospiti, spazi, menù e allergie: niente dati interni', interno: false },
 ]
 
@@ -55,6 +55,7 @@ const MANSIONI: Partial<Record<TipoDocumento, RegExp>> = {
   beo_bar: /bar|sommelier|barman|cocktail/i,
   beo_logistica: /logist|autist|facchin|montag|allest|magazz|runner/i,
 }
+const CONSUMABILI_BAR = /ghiaccio|cannucc|agitator|garnish|cocktail|lime|limon/i
 const CHI_REPARTO: Record<TipoDocumento, string[]> = {
   beo_sala: ['Ospiti', 'Tutti', 'Sala'],
   beo_cucina: ['Ospiti', 'Tutti', 'Cucina'],
@@ -148,9 +149,12 @@ export function contenutoBeo(
   }
 
   const personale = cliente ? [] : sala || !filtro ? dati.personale : dati.personale.filter((p) => filtro.test(p.mansione))
-  const reparti = sala ? ['sala'] : cucina ? ['cucina'] : bar ? ['bar'] : logistica ? null : []
+  // I consumabili del bar (ghiaccio, cannucce, garnish…) vanno nel BEO bar, il resto alla logistica
+  const repartoBeo = (v: { reparto: string; voce: string }) =>
+    v.reparto === 'consumabili' ? (CONSUMABILI_BAR.test(v.voce) ? 'bar' : 'logistica')
+      : v.reparto === 'allestimento' ? 'logistica' : v.reparto
   const carico = cliente ? [] : dati.carico
-    .filter((v) => !reparti || reparti.includes(v.reparto))
+    .filter((v) => repartoBeo(v) === tipo.replace('beo_', ''))
     .map((v) => ({ reparto: v.reparto, voce: v.voce, quantita: v.quantita, unita: v.unita, note: v.note }))
 
   return {
