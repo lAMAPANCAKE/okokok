@@ -16,6 +16,7 @@ export interface OpzioniPdf {
   piede?: string
   nomeFile?: string
   ritrovo?: boolean
+  titoloCarico?: string
   carico?: { reparto: string; voce: string; quantita: number; unita?: string; note?: string }[]
 }
 
@@ -256,16 +257,23 @@ export async function scaricaPdfOrdineServizio(evento: EventoPdf, o: OrdineServi
   }
 
   if (opz.carico?.length) {
-    titolo(`Carico (${opz.carico.length} voci)`)
+    titolo(`${opz.titoloCarico ?? 'Carico'} (${opz.carico.length} voci)`)
+    // Raggruppa per reparto mantenendo l'ordine di prima comparsa
+    const ordineReparti = [...new Set(opz.carico.map((x) => x.reparto))]
+    const voci = [...opz.carico].sort((a, b) => ordineReparti.indexOf(a.reparto) - ordineReparti.indexOf(b.reparto))
+    const STIMATA = /^stimato dall.ordine di servizio:?\s*/i
+    const stimate = voci.some((v) => v.note && STIMATA.test(v.note))
     let reparto = ''
-    for (const v of opz.carico) {
-      if (v.reparto !== reparto && new Set(opz.carico.map((x) => x.reparto)).size > 1) {
+    for (const v of voci) {
+      if (v.reparto !== reparto && ordineReparti.length > 1) {
         reparto = v.reparto
         spazio(10)
         testo(reparto.charAt(0).toUpperCase() + reparto.slice(1), L, y, { bold: true, size: 9.5, colore: 90 })
         y += 5
       }
-      const righe = aCapo(`${v.voce}${v.note ? ` - ${v.note}` : ''}`, W - 40)
+      const stimata = !!v.note && STIMATA.test(v.note)
+      const nota = stimata ? v.note!.replace(STIMATA, '') : v.note
+      const righe = aCapo(`${v.voce}${stimata ? ' *' : ''}${nota ? ` - ${nota}` : ''}`, W - 40)
       spazio(righe.length * 5 + 0.5)
       doc.setDrawColor(120)
       doc.rect(L, y - 3.2, 3.6, 3.6)
@@ -275,6 +283,11 @@ export async function scaricaPdfOrdineServizio(evento: EventoPdf, o: OrdineServi
       doc.text(righe, L + 6, y)
       testo(`${v.quantita} ${v.unita ?? 'pz'}`, R, y, { align: 'right', bold: true })
       y += righe.length * 5 + 0.5
+    }
+    if (stimate) {
+      spazio(6)
+      testo('* Stimato dall’ordine di servizio: da confermare prima del carico.', L, y + 1, { size: 8.5, colore: 110 })
+      y += 6
     }
   }
 

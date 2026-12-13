@@ -1,7 +1,7 @@
 // Lista di carico dell'evento: attrezzature e materiali divisi per reparto,
 // calcolati da sala 3D (tavoli, sedie, coperti), menù dell'ordine di servizio e zone del sopralluogo.
 import { normalizzaAllestimento, riepilogo, voceCatalogo, type Allestimento, type TipoArredo } from './allestimento'
-import { PORTATE, type Piatto } from './ordineServizio'
+import { PORTATE, type OrdineServizio, type Piatto } from './ordineServizio'
 import type { ZonaSopralluogo } from './zone'
 
 export type Reparto = 'sala' | 'bar' | 'cucina' | 'allestimento' | 'consumabili'
@@ -72,6 +72,8 @@ export function generaListaCarico(opz: {
   coperti: number
   ospiti: number
   scortaPct: number
+  /** Ordine di servizio: completa la lista quando mancano sala 3D e sopralluogo */
+  ordine?: OrdineServizio | null
 }): VoceCarico[] {
   const a = opz.allestimento ? normalizzaAllestimento(opz.allestimento, null) : null
   const r = a ? riepilogo(a) : null
@@ -156,6 +158,8 @@ export function generaListaCarico(opz: {
     }
   }
 
+  if (opz.ordine) stimaDaOrdine(opz.ordine, { voci, aggiungi, conta, coperti: c, ospiti, scorta, notaScorta, banconi })
+
   // ---- Consumabili
   if (ospiti > 0) {
     aggiungi('consumabili', 'Sacchi per la spazzatura', Math.ceil(ospiti / 25), 'pz', 'differenziata')
@@ -163,6 +167,129 @@ export function generaListaCarico(opz: {
     aggiungi('consumabili', 'Kit pulizia (detersivi, spugne, panni)', 1, 'kit')
   }
   return voci
+}
+
+type Aggiungi = (reparto: Reparto, voce: string, quantita: number, unita?: string, note?: string) => void
+const STIMA = 'stimato dall’ordine di servizio'
+
+/**
+ * Completa la lista con ciò che l'ordine di servizio fa capire (tavoli, momenti, menù, bere,
+ * logistica di location e cucina) quando la sala 3D non c'è: quantità ragionevoli per il servizio,
+ * da controllare. Non duplica le voci già calcolate.
+ */
+function stimaDaOrdine(o: OrdineServizio, x: {
+  voci: VoceCarico[]; aggiungi: Aggiungi; conta: (t: TipoArredo[]) => number
+  coperti: number; ospiti: number; scorta: (n: number) => number; notaScorta?: string; banconi: number
+}) {
+  const { aggiungi, coperti: c, ospiti, scorta } = x
+  const presenti = () => new Set(x.voci.map((v) => `${v.reparto}|${v.voce}`.toLowerCase()))
+  const add: Aggiungi = (reparto, voce, quantita, unita = 'pz', note = STIMA) => {
+    if (!presenti().has(`${reparto}|${voce}`.toLowerCase())) aggiungi(reparto, voce, quantita, unita, note)
+  }
+  const testo = (...t: (string | null | undefined)[]) => t.filter(Boolean).join(' ').toLowerCase()
+  const momenti = o.momenti.map((m) => testo(m.nome, m.servizio, m.luogo, m.note))
+  const portate = o.menu.map((m) => testo(m.portata))
+  const tutto = testo(...momenti, ...portate, ...o.scaletta.map((r) => r.attivita), o.tipologia, o.stile)
+  const logistica = testo(...o.logistica.flatMap((l) => [l.voce, l.valore]), o.accessi, o.note)
+  const bere = o.menu.filter((m) => m.tipo === 'bere').map((m) => testo(m.piatto))
+  const ha = (re: RegExp) => re.test(tutto)
+  const mangiaSeduti = ha(/plac[ée]|seduti|servit|cena|pranzo|primi|secondi/)
+  const buffet = ha(/buffet|isola|isole|show cooking|live/)
+  const aperitivo = ha(/aperitiv|cocktail|accoglienza|welcome|finger/)
+  const caffe = ha(/caff[eè]|coffee/)
+  const torta = ha(/torta|wedding cake|taglio/)
+  const notte = ha(/late night|snack|open bar|american bar|dopocena|after/)
+  const ilBar = ha(/\bbar\b|open bar|american bar|cocktail|beverage/) || bere.length > 0
+
+  // ---- Sala: tavoli dall'ordine (o stimati da 10) se la sala 3D non li ha già dati
+  if (c > 0 && !x.conta(TAVOLI_SALA)) {
+    // Numeri scritti nella mise en place della logistica ("12 tavoli imperiali", "64 chiavarine")
+    const numero = (re: RegExp) => [...logistica.matchAll(re)].reduce((s2, m) => s2 + Number(m[1]), 0)
+    const impScritti = numero(/(\d+)\s*tavoli\s+(?:imperial|rettangol|fratin)/g)
+    const tondiScritti = numero(/(\d+)\s*tavoli\s+(?:tond|rotond)/g)
+    const sedieScritte = numero(/(\d+)\s*(?:sedie|chiavarin|sedute|poltroncin)/g)
+    const daTesto = !o.tavoli.length && impScritti + tondiScritti > 0
+    const tavoli = o.tavoli.length || impScritti + tondiScritti
+    const imperiali = daTesto ? impScritti : o.tavoli.filter((t) => /imperial|rettangol|fratin/i.test(testo(t.nome, t.note))).length
+    const nTavoli = tavoli || (mangiaSeduti ? Math.ceil(c / 10) : 0)
+    const notaTesto = daTesto ? 'dalla mise en place della logistica' : undefined
+    if (nTavoli) {
+      if (imperiali) add('sala', 'Tavoli imperiali / rettangolari', imperiali, 'pz', notaTesto)
+      if (nTavoli - imperiali > 0) add('sala', 'Tavoli tondi', nTavoli - imperiali, 'pz', daTesto ? notaTesto : tavoli ? STIMA : `${STIMA}: 1 ogni 10 coperti`)
+      const sedieTavoli = o.tavoli.reduce((s2, t) => s2 + (Number(t.pax) || 0), 0)
+      if (sedieScritte && !sedieTavoli) add('sala', 'Sedie', sedieScritte, 'pz', 'dalla mise en place della logistica')
+      else add('sala', 'Sedie', sedieTavoli || c)
+      add('sala', 'Tovaglie', scorta(nTavoli), 'pz', x.notaScorta)
+      add('sala', 'Centrotavola', nTavoli)
+      add('sala', 'Numeri / segnatavolo', nTavoli)
+      add('sala', 'Caraffe per l’acqua', nTavoli)
+      if (/matrimon|wedding|nozze/.test(tutto)) add('sala', 'Tableau / piano tavoli', 1)
+    }
+  }
+  if (aperitivo && ospiti > 0) {
+    add('sala', 'Tavoli alti da cocktail', Math.ceil(ospiti / 15), 'pz', `${STIMA}: 1 ogni 15 ospiti`)
+    add('sala', 'Coperture elastiche per tavoli cocktail', Math.ceil(ospiti / 15))
+    add('sala', 'Vassoi per il passaggio', Math.ceil(ospiti / 12))
+    add('sala', 'Tovagliolini da aperitivo', ospiti * 3)
+  }
+  if (torta) {
+    add('sala', 'Tavolo e tovaglia per la torta', 1)
+    add('sala', 'Coltello e paletta da torta', 1, 'kit')
+  }
+  if (c > 0) {
+    add('sala', 'Ceste / rastrelliere per stoviglie sporche', Math.ceil(c / 25))
+    add('sala', 'Pinze e cucchiai da servizio', Math.max(6, new Set(portate).size * 4))
+  }
+
+  // ---- Bar: dal bere dell'ordine e dai momenti bar
+  if (ilBar && ospiti > 0) {
+    const banconi = x.banconi || Math.max(1, momenti.filter((m) => /\bbar\b|open bar|american/.test(m)).length)
+    if (!x.banconi) {
+      // Se la location mette già il bancone ("usare il loro bancone"), non si porta
+      if (!/(loro|della location|in loco|esistente)[^.]{0,20}bancon|bancon[^.]{0,30}(location|in loco|loro)/.test(logistica)) add('bar', 'Bancone bar', banconi)
+      add('bar', 'Secchielli e vasche per il ghiaccio', banconi * 2)
+      add('bar', 'Tumbler', scorta(ospiti * (notte ? 2 : 1)), 'pz', x.notaScorta)
+      add('bar', 'Kit bar (shaker, jigger, pinze, apribottiglie, taglieri)', banconi, 'kit')
+      add('consumabili', 'Ghiaccio', Math.ceil(ospiti * (notte ? 1.5 : 1)), 'kg', notte ? '1,5 kg a ospite con open bar' : '1 kg a ospite')
+    }
+    add('bar', 'Frigo o vasche refrigeranti', banconi)
+    if (bere.some((b) => /prosecco|spumante|champagne|franciacorta|bollicin|metodo classico/.test(b)) || torta) add('bar', 'Flûte', scorta(ospiti), 'pz', x.notaScorta)
+    if (bere.some((b) => /vino|rosso|bianco|ros[ée]|chianti|docg|doc\b/.test(b))) add('bar', 'Calici da vino', scorta(ospiti), 'pz', x.notaScorta)
+    if (bere.some((b) => /limonat|succo|acqua|analcol|t[eè] fredd|soft/.test(b))) add('bar', 'Dispenser / caraffe per analcolici', Math.max(2, Math.ceil(ospiti / 40)))
+    if (notte || bere.some((b) => /cocktail|spritz|gin|negroni|mojito|rum|vodka/.test(b))) {
+      add('bar', 'Bicchieri da cocktail', scorta(ospiti), 'pz', x.notaScorta)
+      add('consumabili', 'Cannucce e agitatori', ospiti * 2)
+      add('consumabili', 'Frutta e garnish per cocktail', 1, 'kit')
+    }
+    add('consumabili', 'Tovagliolini cocktail', ospiti * 2)
+  }
+  if (caffe && ospiti > 0) add('bar', 'Macchina del caffè e macinino', ospiti > 120 ? 2 : 1)
+
+  // ---- Cucina: attrezzi di lavoro, cottura e trasporto
+  if (c > 0) {
+    // Se la logistica cita già tavoli per la cucina in location, non si portano
+    if (!/tavol[io][^.]{0,15}cucin|cucin[^.]{0,40}\btavol/.test(logistica)) add('cucina', 'Tavoli da lavoro cucina', Math.max(2, Math.ceil(c / 40)))
+    add('cucina', 'Piastre a induzione', Math.max(2, Math.ceil(c / 60)))
+    if (/fornell|gas|bombol/.test(logistica)) add('cucina', 'Fornelloni e bombole del gas', Math.max(1, Math.ceil(c / 80)), 'kit')
+    // Se la logistica della location cita già un forno, non si porta
+    if (!/forno/.test(logistica)) add('cucina', 'Forno trasportabile', c > 150 ? 2 : 1)
+    add('cucina', 'Abbattitore / frigo da trasporto', Math.max(1, Math.ceil(c / 100)))
+    add('cucina', 'Bacinelle e contenitori ermetici', Math.ceil(c / 15))
+    add('cucina', 'Piatti e vassoi di presentazione', Math.max(6, Math.ceil(c / 10)))
+    if (buffet) add('cucina', 'Chafing dish', Math.max(4, Math.ceil(c / 25)), 'pz', `${STIMA}: buffet`)
+    if (aperitivo) add('cucina', 'Friggitrice / attrezzatura per il fritto espresso', ha(/fritt/) ? 1 : 0)
+    if (o.pasti_staff_pranzo || o.pasti_staff_cena) add('cucina', 'Contenitori per i pasti staff', Math.max(o.pasti_staff_pranzo ?? 0, o.pasti_staff_cena ?? 0))
+  }
+
+  // ---- Allestimento e logistica
+  if (ospiti > 0) {
+    add('allestimento', 'Carrelli e rolli per il trasporto', Math.max(2, Math.ceil(ospiti / 50)))
+    if (/corrente|prese|prolung|elettric/.test(logistica) || ha(/esterno|giardino|terrazz|prato/)) add('allestimento', 'Prolunghe e multiprese', Math.max(4, Math.ceil(ospiti / 30)))
+    if (notte || ha(/sera|cena|notte/)) add('allestimento', 'Lampade da lavoro per back e cucina', 2)
+    if (o.maltempo || o.spazi.some((sp) => /gazebo|tenda|copert/.test(testo(sp.maltempo)))) add('allestimento', 'Gazebo / coperture per il piano maltempo', Math.max(1, Math.ceil(ospiti / 60)))
+    add('consumabili', 'Guanti monouso e cuffie', 1, 'kit')
+    add('consumabili', 'Carta da forno e rotoli di carta', 1, 'kit')
+  }
 }
 
 /** Unisce la lista rigenerata con quella esistente: restano le voci a mano e quelle già spuntate. */

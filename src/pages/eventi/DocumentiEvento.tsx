@@ -7,8 +7,8 @@ import {
   type DocumentoEvento, type TipoDocumento,
 } from '../../lib/beo'
 import { formatData, formatOra, intervalloOre, nomeCompleto } from '../../lib/format'
-import type { VoceCarico } from '../../lib/listaCarico'
-import { normalizzaOrdine, type OrdineServizio } from '../../lib/ordineServizio'
+import { generaListaCarico, type VoceCarico } from '../../lib/listaCarico'
+import { normalizzaOrdine, totaleOspiti, type OrdineServizio } from '../../lib/ordineServizio'
 import { scaricaPdfOrdineServizio, type PersonaTurno } from '../../lib/pdfOrdineServizio'
 import { messaggioErrore, supabase } from '../../lib/supabase'
 import type { Evento, Turno } from '../../lib/types'
@@ -59,16 +59,24 @@ export default function DocumentiEvento() {
       orario: `${formatOra(t.ora_inizio)}–${formatOra(t.ora_fine)}`,
     }))
     const ordineRiga = oppureErrore(ord) as Partial<OrdineServizio> | null
+    const ordine = normalizzaOrdine(id, ordineRiga)
+    // Senza lista di carico si stima dall'ordine di servizio; alla generazione diventa la lista dell'evento
+    let carico = ((oppureErrore(lc) as { voci: VoceCarico[] } | null)?.voci ?? [])
+    const ospiti = totaleOspiti(ordine) ?? 0
+    const caricoStimato = !carico.length && !!ordineRiga && ospiti > 0
+    if (caricoStimato) carico = generaListaCarico({ allestimento: null, zone: [], menu: ordine.menu, coperti: ospiti, ospiti, scortaPct: 10, ordine })
     return {
       evento,
       documenti,
       autori: nomi,
       sorgente: {
         evento,
-        ordine: normalizzaOrdine(id, ordineRiga),
+        ordine,
         haOrdine: !!ordineRiga,
         personale,
-        carico: ((oppureErrore(lc) as { voci: VoceCarico[] } | null)?.voci ?? []),
+        carico,
+        caricoStimato,
+        ospiti,
       },
     }
   }, [id, isStaff])
@@ -97,6 +105,7 @@ export default function DocumentiEvento() {
       piede: `${nomeDocumento(d.tipo).toLowerCase()} v${d.versione}`,
       nomeFile: nomeFile(s.evento.nome, d.tipo, d.versione),
       ritrovo: d.tipo !== 'beo_cliente',
+      titoloCarico: `Lista di carico ${nomeDocumento(d.tipo).toLowerCase()}`,
       carico: s.carico,
     })
   }
@@ -106,6 +115,11 @@ export default function DocumentiEvento() {
     setGenerazione(tipo)
     setMessaggio(null)
     try {
+      // La lista stimata diventa la lista di carico dell'evento (modificabile dalla sua pagina)
+      if (sorgente.caricoStimato) {
+        const { error: e2 } = await supabase.from('liste_carico').insert({ evento_id: id, voci: sorgente.carico, coperti: sorgente.ospiti, ospiti: sorgente.ospiti, scorta_pct: 10 })
+        if (e2 && e2.code !== '23505') throw e2
+      }
       const contenuto = contenutoBeo(tipo, sorgente)
       const hash = await hashContenuto(contenuto)
       const prima = ultimo(tipo)
@@ -141,6 +155,9 @@ export default function DocumentiEvento() {
       {messaggio && <div className="mb-3" onClick={() => setMessaggio(null)}><Avviso tipo={messaggio.tipo}>{messaggio.testo}</Avviso></div>}
       {isStaff && sorgente && !sorgente.haOrdine && (
         <div className="mb-3"><Avviso tipo="info">L’ordine di servizio non è ancora compilato: i documenti avranno solo i dati dell’evento, i turni e il carico.</Avviso></div>
+      )}
+      {isStaff && sorgente?.caricoStimato && (
+        <div className="mb-3"><Avviso tipo="info">Questo evento non ha ancora una lista di carico: la stimo dall’ordine di servizio ({sorgente.ospiti} ospiti, tavoli, momenti e bere) e alla prima generazione la salvo come lista dell’evento. Puoi correggerla da “Lista di carico”.</Avviso></div>
       )}
       {!isStaff && !documenti.length && <Vuoto titolo="Nessun documento ancora" testo="Lo trovi qui appena il responsabile lo genera." />}
 
