@@ -4,13 +4,13 @@ import { Tessera } from '../components/aree'
 import { Conteggio, ConteggioEuro } from '../components/Conteggio'
 import { sale, useEntrata } from '../lib/animazioni'
 import { AREE } from '../lib/aree'
-import { Avviso, Caricamento, SchedaLink, Statistica, Vuoto } from '../components/ui'
-import type { ReactNode } from 'react'
-import { formatData, formatEuro, formatOre, intervalloOre, isoGiorno, oggiIso } from '../lib/format'
+import { Avviso, Caricamento, Statistica, Vuoto } from '../components/ui'
+import { useState } from 'react'
+import CalendarioEventi from '../components/CalendarioEventi'
+import { formatData, formatEuro, formatOre, isoGiorno, oggiIso } from '../lib/format'
 import { supabase } from '../lib/supabase'
-import { ETICHETTA_PIPELINE, type Copertura, type Evento, type Profilo, type StatoPipeline } from '../lib/types'
+import { ETICHETTA_PIPELINE, type StatoPipeline } from '../lib/types'
 import { oppureErrore, useDati } from '../lib/useDati'
-import { IndicatoreCopertura } from './eventi/Eventi'
 import { SchedaTurno, type TurnoConEvento } from './MieiTurni'
 
 const SOTTO_I_RIQUADRI = ':scope > :not([aria-label="Accesso rapido"])'
@@ -259,96 +259,33 @@ function Commerciale() {
 
 function DashboardStaff() {
   const { isAdmin } = usePermessi()
-  const oggi = oggiIso()
-  const fraSetteGiorni = isoGiorno(new Date(Date.now() + 6 * 86400000))
-
-  const { dati, errore, caricamento } = useDati(async () => {
-    const [eventi, turniOggi, collaboratori, inAttesa] = await Promise.all([
-      supabase.from('eventi').select('*').gte('data', oggi).lte('data', fraSetteGiorni).neq('stato', 'annullato').order('data').order('ora_inizio'),
-      supabase.from('turni').select('collaboratore_id').eq('data', oggi).in('stato', ['proposto', 'confermato', 'completato']),
-      supabase.from('profiles').select('id').eq('ruolo', 'collaboratore').eq('attivo', true),
-      supabase.from('turni').select('id', { count: 'exact', head: true }).gte('data', oggi).eq('stato', 'proposto'),
-    ])
-    const ev = oppureErrore(eventi) as Evento[]
-    const copertura = ev.length ? (oppureErrore(await supabase.from('eventi_copertura').select('*').in('evento_id', ev.map((e) => e.id))) as Copertura[]) : []
-    if (inAttesa.error) throw inAttesa.error
-    return {
-      eventi: ev,
-      copertura: new Map(copertura.map((c) => [c.evento_id, c])),
-      impegnatiOggi: new Set((oppureErrore(turniOggi) as { collaboratore_id: string }[]).map((t) => t.collaboratore_id)).size,
-      totaleCollaboratori: (oppureErrore(collaboratori) as Pick<Profilo, 'id'>[]).length,
-      inAttesa: inAttesa.count ?? 0,
-    }
-  }, [oggi, fraSetteGiorni])
-
-  // Sotto i riquadri (che entrano per conto loro) il resto della pagina sale in sequenza
-  const entrata = useEntrata<HTMLDivElement>(!caricamento && !!dati, SOTTO_I_RIQUADRI)
-
-  if (caricamento) return <Caricamento />
-  if (errore || !dati) return <Avviso>{errore}</Avviso>
-
-  const eventiOggi = dati.eventi.filter((e) => e.data === oggi)
-  const scoperti = dati.eventi.reduce((s, e) => s + (dati.copertura.get(e.id)?.mancanti ?? 0), 0)
-  // Ordine: prima gli eventi con posti scoperti
-  const ordinati = [...dati.eventi].sort((a, b) => Number((dati.copertura.get(b.id)?.mancanti ?? 0) > 0) - Number((dati.copertura.get(a.id)?.mancanti ?? 0) > 0) || a.data.localeCompare(b.data))
-
   return (
-    <div ref={entrata} className="space-y-6">
-      <AccessoRapido
-        chiavi={['eventi', 'personale', 'sopralluoghi', 'preventivi', 'clienti', 'report', 'compensi', 'rimborsi', 'fatture']}
-        badge={{ eventi: { valore: dati.eventi.length }, personale: { valore: scoperti, allerta: true } }}
-      />
-      <RigaNumeri
-        voci={[
-          { etichetta: 'Eventi oggi', valore: <Conteggio valore={eventiOggi.length} /> },
-          { etichetta: 'Impegnati oggi', valore: `${dati.impegnatiOggi}/${dati.totaleCollaboratori}` },
-          { etichetta: 'Posti scoperti (7 gg)', valore: <Conteggio valore={scoperti} />, allerta: scoperti > 0 },
-          { etichetta: 'Risposte in attesa', valore: <Conteggio valore={dati.inAttesa} /> },
-        ]}
-      />
-
+    <div className="space-y-6">
+      <CalendarioEventi />
+      <MenuAree chiavi={['eventi', 'personale', 'sopralluoghi', 'preventivi', 'clienti', 'report', 'compensi', 'rimborsi', 'fatture']} />
       <DaFare isAdmin={isAdmin} />
-
       <Commerciale />
-
-      <section>
-        <div className="mb-2 flex items-center justify-between">
-          <h2 className="text-[20px] font-bold">Prossimi 7 giorni</h2>
-          <Link to="/eventi/nuovo" className="inline-flex min-h-11 items-center text-[15px] text-brand-600 hover:underline">+ Nuovo evento</Link>
-        </div>
-        {ordinati.length === 0 ? (
-          <Vuoto titolo="Nessun evento nei prossimi 7 giorni" />
-        ) : (
-          <ul className="space-y-2">
-            {ordinati.map((e) => (
-              <li key={e.id}>
-                <SchedaLink to={`/eventi/${e.id}`}>
-                  <p className="text-[17px] font-semibold">{e.nome}</p>
-                  <p className="text-sm text-slate-500">
-                    {e.data === oggi ? 'Oggi' : formatData(e.data)} {intervalloOre(e.ora_inizio, e.ora_fine) && `· ${intervalloOre(e.ora_inizio, e.ora_fine)}`}
-                    {e.luogo && ` · ${e.luogo}`}
-                  </p>
-                  <IndicatoreCopertura c={dati.copertura.get(e.id)} />
-                </SchedaLink>
-              </li>
-            ))}
-          </ul>
-        )}
-      </section>
     </div>
   )
 }
 
-/** I numeri del giorno come i widget di iPhone: riquadri bianchi, cifra grande, etichetta piccola */
-function RigaNumeri({ voci }: { voci: { etichetta: string; valore: ReactNode; allerta?: boolean }[] }) {
+const CHIAVE_MENU = 'home.menuAree'
+
+/** Le aree in una tendina che si apre e si chiude: resta come l'hai lasciata */
+function MenuAree({ chiavi }: { chiavi: string[] }) {
+  const [aperto, setAperto] = useState(() => localStorage.getItem(CHIAVE_MENU) === '1')
+  function cambia() {
+    setAperto(!aperto)
+    localStorage.setItem(CHIAVE_MENU, aperto ? '0' : '1')
+  }
   return (
-    <dl className="grid grid-cols-2 gap-3 md:grid-cols-4">
-      {voci.map((v) => (
-        <div key={v.etichetta} className="rounded-[22px] bg-white px-4 py-3.5 shadow-sm">
-          <dt className="text-[13px] font-medium text-slate-500">{v.etichetta}</dt>
-          <dd className={`mt-1 text-[30px] leading-tight font-bold tracking-tight tabular-nums ${v.allerta ? 'text-orange-600' : ''}`}>{v.valore}</dd>
-        </div>
-      ))}
-    </dl>
+    <section>
+      <button type="button" onClick={cambia} aria-expanded={aperto}
+        className="flex min-h-12 w-full items-center justify-between rounded-[22px] bg-white px-4 text-left shadow-sm">
+        <span className="text-[17px] font-semibold">Menu</span>
+        <span aria-hidden="true" className={`text-xl text-slate-400 transition-transform ${aperto ? 'rotate-90' : ''}`}>›</span>
+      </button>
+      {aperto && <div className="mt-3"><AccessoRapido chiavi={chiavi} /></div>}
+    </section>
   )
 }
