@@ -1,9 +1,11 @@
-import { useMemo, useState, type FormEvent } from 'react'
-import { Link, useParams } from 'react-router-dom'
-import { Tessera } from '../../components/aree'
+import { useEffect, useMemo, useState, type FormEvent } from 'react'
+import { Link, useLocation, useParams } from 'react-router-dom'
+import { ChipIcona } from '../../components/aree'
+import { PartiEvento } from '../../components/PartiEvento'
+import { STILE_COLORE, coloreEvento } from '../../lib/statoEvento'
 import { CoperturaEvento } from '../../components/CoperturaEvento'
 import { FotoProfilo } from '../../components/ModuloProfilo'
-import { Avviso, BadgeDaConfermare, BadgeEvento, BadgeTurno, Bottone, Campo, Caricamento, Input, Intestazione, Scheda, Select, Vuoto } from '../../components/ui'
+import { Avviso, BadgeTurno, Bottone, Campo, Caricamento, Input, Intestazione, Scheda, Select, Vuoto } from '../../components/ui'
 import { durataOre, formatData, formatEuro, formatOra, formatOre, intervalloOre, nomeCompleto } from '../../lib/format'
 import { messaggioErrore, supabase } from '../../lib/supabase'
 import { MANSIONI } from '../../lib/personale'
@@ -11,7 +13,6 @@ import { COMPETENZE, type Copertura, type Evento, type Fabbisogno, type MediaVal
 import { EconomiaEvento } from '../Report'
 import { ValutazioniEvento } from './ValutazioniEvento'
 import { oppureErrore, useDati } from '../../lib/useDati'
-import { IndicatoreCopertura } from './Eventi'
 
 interface DatiEvento {
   evento: Evento
@@ -73,6 +74,13 @@ export default function EventoDettaglio() {
     }
   }, [id])
 
+  // Dal link "Personale" (in Home o qui sopra) si scende alla sezione del personale
+  const { hash } = useLocation()
+  const pronto = !caricamento && !!dati
+  useEffect(() => {
+    if (pronto && hash) document.getElementById(hash.slice(1))?.scrollIntoView({ behavior: 'smooth' })
+  }, [pronto, hash])
+
   const perId = useMemo(() => new Map((dati?.roster ?? []).map((p) => [p.id, p])), [dati?.roster])
 
   async function aggiornaTurno(turnoId: string, modifiche: Partial<Turno>) {
@@ -100,6 +108,7 @@ export default function EventoDettaglio() {
   if (caricamento) return <Caricamento />
   if (!dati) return <Avviso>{erroreCaricamento || 'Evento non trovato'}</Avviso>
   const { evento, turni } = dati
+  const colore = coloreEvento(evento)
 
   return (
     <>
@@ -114,44 +123,55 @@ export default function EventoDettaglio() {
         }
       />
 
-      <Scheda className="mb-4 space-y-1 text-sm">
-        {evento.stato !== 'pianificato' && <BadgeEvento stato={evento.stato} />}
-        {evento.stato === 'pianificato' && (
-          <div className="flex flex-wrap items-center justify-between gap-2 pb-1">
-            {evento.da_confermare ? <BadgeDaConfermare /> : <span className="inline-flex items-center gap-1.5 font-medium text-[#248a3d]"><span className="h-2 w-2 rounded-full bg-[#34c759]" aria-hidden="true" />Confermato</span>}
-            <button type="button" onClick={() => void cambiaConferma(!evento.da_confermare)}
-              className={`inline-flex min-h-11 items-center rounded-xl px-3 text-sm font-medium ${evento.da_confermare ? 'bg-[#34c759] text-white' : 'text-orange-700 ring-1 ring-orange-300'}`}>
-              {evento.da_confermare ? 'Segna come confermato' : 'Rimetti da confermare'}
-            </button>
+      {/* In cima, come in Home: lo stato dell'evento a colori e cosa è pronto o manca */}
+      <section aria-label="Stato dell'evento" className="mb-6 overflow-hidden rounded-[22px] bg-white shadow-sm">
+        <div className="space-y-3 p-4">
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <span className={`inline-flex min-h-8 items-center gap-1.5 rounded-full px-3 text-[14px] font-semibold ${STILE_COLORE[colore].pieno}`}>
+              {evento.stato === 'concluso' ? 'Concluso' : STILE_COLORE[colore].etichetta}
+            </span>
+            {evento.stato === 'pianificato' && (
+              <button type="button" onClick={() => void cambiaConferma(!evento.da_confermare)}
+                className={`inline-flex min-h-11 items-center rounded-xl px-3 text-sm font-medium ${evento.da_confermare ? 'bg-[#34c759] text-white' : 'text-orange-700 ring-1 ring-orange-300'}`}>
+                {evento.da_confermare ? 'Segna come confermato' : 'Rimetti da confermare'}
+              </button>
+            )}
           </div>
-        )}
-        {evento.cliente && <p><span className="text-slate-500">Cliente:</span> {evento.cliente}</p>}
-        {evento.luogo && <p><span className="text-slate-500">Luogo:</span> {evento.luogo}</p>}
-        {evento.note && <p className="whitespace-pre-line"><span className="text-slate-500">Note:</span> {evento.note}</p>}
-        <IndicatoreCopertura c={dati.copertura} />
-      </Scheda>
-
-      <section aria-label="Strumenti dell'evento" className="mb-5 grid grid-cols-2 gap-2.5 sm:grid-cols-3 lg:grid-cols-5">
-        <Tessera to={`/eventi/${id}/gruppo`} icona="gruppo" colore="emerald" etichetta="Gruppo di lavoro" descrizione="Squadra, ritrovo e divisa"
-          badge={dati.copertura?.richiesti ? `${dati.copertura.confermati}/${dati.copertura.richiesti}` : undefined} allerta={(dati.copertura?.mancanti ?? 0) > 0} />
-        <Tessera to={`/eventi/${id}/ordine`} icona="ordine" colore="vino" etichetta="Ordine di servizio" descrizione="Scaletta, menù e allergeni"
-          badge={dati.haOrdine ? undefined : 'da fare'} />
-        <Tessera to={`/eventi/${id}/carico`} icona="carico" colore="amber" etichetta="Lista di carico" descrizione="Cosa caricare, per reparto"
-          badge={dati.carico ? `${dati.carico.caricate}/${dati.carico.totale}` : 'da fare'} />
-        <Tessera to={`/eventi/${id}/documenti`} icona="documenti" colore="sky" etichetta="Documenti reparto" descrizione="Sala, cucina, bar, logistica, cliente" />
-        {dati.sala3d ? (
-          <Tessera to={`/sopralluoghi/${dati.sala3d}/allestimento`} icona="sala3d" colore="orange" etichetta="Sala 3D" descrizione="Allestimento e rendering" />
-        ) : (
-          <Tessera to="/sopralluoghi/nuovo" icona="sopralluoghi" colore="orange" etichetta="Sopralluogo" descrizione="Nessuna sala 3D: creane uno" />
-        )}
+          <dl className="grid grid-cols-2 gap-x-4 gap-y-2 text-[15px] sm:grid-cols-3">
+            {[
+              ['Cliente', evento.cliente],
+              ['Luogo', evento.luogo],
+              ['Persone', evento.personale_richiesto ? String(evento.personale_richiesto) : ''],
+            ].filter(([, v]) => v).map(([k, v]) => (
+              <div key={k}>
+                <dt className="text-[13px] text-slate-500">{k}</dt>
+                <dd className="truncate font-medium">{v}</dd>
+              </div>
+            ))}
+          </dl>
+          {evento.note && <p className="text-[14px] whitespace-pre-line text-slate-600">{evento.note}</p>}
+        </div>
+        <PartiEvento key={`${dati.turni.map((t) => t.stato).join()}|${evento.da_confermare}`} evento={evento} inScheda />
       </section>
+
+      {dati.sala3d && (
+        <Link to={`/sopralluoghi/${dati.sala3d}/allestimento`} className="premibile mb-6 flex items-center gap-3 rounded-[22px] bg-white p-3.5 shadow-sm hover:shadow-md">
+          <ChipIcona icona="sala3d" colore="orange" />
+          <span className="min-w-0 flex-1">
+            <span className="block text-[15px] font-semibold">Apri la sala 3D</span>
+            <span className="block text-[13px] text-slate-500">Allestimento, rendering e presentazione</span>
+          </span>
+          <span aria-hidden="true" className="text-slate-300">›</span>
+        </Link>
+      )}
 
       {errore && <div className="mb-4"><Avviso>{errore}</Avviso></div>}
 
+      <h2 id="personale" className="mb-3 scroll-mt-20 text-[20px] font-bold">Personale</h2>
       <CoperturaEvento evento={evento} onCambiato={() => void ricarica()} />
 
       <div className="mb-3 flex items-center justify-between">
-        <h2 className="text-lg font-semibold">Turni ({turni.length})</h2>
+        <h2 className="text-[17px] font-semibold">Turni ({turni.length})</h2>
         {evento.stato === 'pianificato' && !assegna && (
           <Bottone variante="secondario" className="min-h-10 text-sm" onClick={() => setAssegna(true)}>
             + Assegna
