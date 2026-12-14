@@ -35,7 +35,8 @@ export default defineConfig(({ mode }) => {
       },
       workbox: {
         // Le chiamate a Supabase non vanno mai in cache: dati personali e sempre aggiornati.
-        navigateFallbackDenylist: [/^\/auth/],
+        // /okokok/tsunami/ è un'altra app ospitata nella stessa pagina GitHub: non va servita da qui
+        navigateFallbackDenylist: [/^\/auth/, /^\/okokok\/tsunami\//],
         runtimeCaching: [],
         // ExcelJS (~940 kB) serve solo nella schermata Importa, che richiede rete:
         // fuori dal precache, si scarica al primo uso.
