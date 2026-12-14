@@ -14,13 +14,14 @@ import { Avviso, Spinner } from './ui'
 export function PartiEvento({ evento, inScheda = false }: { evento: Evento; inScheda?: boolean }) {
   const id = evento.id
   const { dati, errore, caricamento } = useDati(async (): Promise<SorgenteStato> => {
-    const [cop, ordine, sopr, carico, doc, prev] = await Promise.all([
+    const [cop, ordine, sopr, carico, doc, prev, cons] = await Promise.all([
       supabase.from('eventi_copertura').select('*').eq('evento_id', id).maybeSingle(),
       supabase.from('ordini_servizio').select('menu, scaletta, ospiti_adulti').eq('evento_id', id).maybeSingle(),
       supabase.from('sopralluoghi').select('id, allestimento').eq('evento_id', id).order('created_at', { ascending: false }),
       supabase.from('liste_carico').select('voci').eq('evento_id', id).maybeSingle(),
       supabase.from('documenti_evento').select('tipo').eq('evento_id', id),
       supabase.from('preventivi').select('id, stato').eq('evento_id', id).order('created_at', { ascending: false }),
+      supabase.from('consuntivi_evento').select('evento_id').eq('evento_id', id).maybeSingle(),
     ])
     const sopralluoghi = oppureErrore(sopr) as { id: string; allestimento: unknown }[]
     const conSala = sopralluoghi.find((s) => s.allestimento) ?? sopralluoghi[0]
@@ -33,6 +34,7 @@ export function PartiEvento({ evento, inScheda = false }: { evento: Evento; inSc
       carico: voci.length ? { totale: voci.length, caricate: voci.filter((v) => v.caricato).length } : null,
       documenti: (oppureErrore(doc) as { tipo: string }[]).map((d) => d.tipo),
       preventivi: oppureErrore(prev) as SorgenteStato['preventivi'],
+      consuntivoChiuso: !!oppureErrore(cons),
     }
   }, [id])
 

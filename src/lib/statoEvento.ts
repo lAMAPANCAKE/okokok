@@ -44,6 +44,8 @@ export interface SorgenteStato {
   carico: { totale: number; caricate: number } | null
   documenti: string[]
   preventivi: { id: string; stato: StatoPreventivo }[]
+  /** Consuntivo chiuso (conta solo per gli eventi conclusi) */
+  consuntivoChiuso: boolean
 }
 
 const TIPI_DOCUMENTO = ['beo_sala', 'beo_cucina', 'beo_bar', 'beo_logistica', 'beo_cliente']
@@ -117,6 +119,14 @@ export function vociStato(s: SorgenteStato): VoceStato[] {
     stato: accettato ? 'completo' : s.preventivi.length ? 'parziale' : 'mancante',
     dettaglio: accettato ? 'Accettato' : ultimo ? `In corso (${ultimo.stato})` : 'Nessun preventivo collegato',
   })
+
+  if (e.stato === 'concluso') {
+    voci.push({
+      chiave: 'consuntivo', etichetta: 'Consuntivo', to: `/eventi/${id}#conti`,
+      stato: s.consuntivoChiuso ? 'completo' : 'mancante',
+      dettaglio: s.consuntivoChiuso ? 'Conti chiusi' : 'Da chiudere: controlla i conti finali',
+    })
+  }
 
   return voci
 }
