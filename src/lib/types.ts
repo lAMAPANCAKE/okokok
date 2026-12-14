@@ -492,6 +492,48 @@ export interface ReportEvento {
   costo_noleggi: number
   /** Fornitori con noleggi stimati o ordinati ma non ancora confermati: margine parziale */
   noleggi_da_confermare: number
+  /** Somma delle variazioni dopo il preventivo (con segno) */
+  variazioni_ricavo: number
+  variazioni_costo: number
+  /** Consuntivo chiuso: i suoi numeri sono quelli definitivi */
+  consuntivo_chiuso_il: string | null
+  consuntivo_ricavo: number | null
+  consuntivo_costo: number | null
+}
+
+export type TipoVariazione = 'ricavo' | 'costo'
+export type CategoriaVariazione = 'ospiti' | 'servizi' | 'sconto' | 'personale' | 'fornitori' | 'altro'
+export const ETICHETTA_CATEGORIA: Record<CategoriaVariazione, string> = {
+  ospiti: 'Ospiti',
+  servizi: 'Servizi',
+  sconto: 'Sconto',
+  personale: 'Personale',
+  fornitori: 'Fornitori',
+  altro: 'Altro',
+}
+
+/** Un cambio di prezzo o di costo dopo il preventivo: positivo aumenta, negativo riduce */
+export interface VariazioneEvento {
+  id: string
+  evento_id: string
+  data: string
+  tipo: TipoVariazione
+  categoria: CategoriaVariazione
+  descrizione: string
+  importo: number
+  creato_da: string | null
+  created_at: string
+}
+
+export interface ConsuntivoEvento {
+  evento_id: string
+  ricavo: number
+  costo: number
+  margine: number
+  dettaglio: Record<string, unknown>
+  note: string | null
+  chiuso_da: string | null
+  chiuso_il: string
 }
 
 export interface FornitoreNoleggio {

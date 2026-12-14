@@ -287,7 +287,7 @@ export default function EventoDettaglio() {
         onSalvato={() => void ricarica()}
       />
 
-      {dati.report && <EconomiaEvento r={dati.report} />}
+      {dati.report && <EconomiaEvento r={dati.report} evento={evento} onCambiato={() => void ricarica()} />}
     </>
   )
 }
