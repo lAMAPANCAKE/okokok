@@ -1,3 +1,21 @@
+// Apertura dell'app: con la rete si prende sempre la pagina appena pubblicata,
+// senza rete (o se non risponde entro 4 secondi) quella salvata sul telefono.
+self.addEventListener('fetch', (e) => {
+  if (e.request.mode !== 'navigate' || e.request.method !== 'GET') return
+  e.respondWith((async () => {
+    const rete = fetch(e.request.url, { cache: 'no-cache', credentials: 'same-origin' }).then((r) => {
+      if (!r.ok || r.redirected) throw new Error('pagina non disponibile')
+      return r
+    })
+    try {
+      return await Promise.race([rete, new Promise((_, no) => setTimeout(() => no(new Error('lenta')), 4000))])
+    } catch {
+      const salvata = await caches.match(new URL('index.html', self.registration.scope).href, { ignoreSearch: true })
+      return salvata ?? rete.catch(() => fetch(e.request))
+    }
+  })())
+})
+
 // Gestione delle notifiche push, importata nel service worker generato da Workbox.
 self.addEventListener('push', (event) => {
   let dati = {}
