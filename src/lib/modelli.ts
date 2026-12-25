@@ -88,9 +88,9 @@ function gala(): Allestimento {
     oggetti: [
       o('palco', 0, -4.6, { rot: 180, lunghezza: 6 }),
       o('cassa', -3.6, -5.6), o('cassa', 3.6, -5.6),
-      o('imperiale', 0, -0.8, { lunghezza: 6, sedie: 20 }),
-      ...griglia([-7.6, -3.8, 3.8, 7.6], [1.6, 5], (x, z) => o('tondo_180', x, z, { sedie: 10 })),
-      o('tondo_180', -7.6, -2.4, { sedie: 10 }), o('tondo_180', 7.6, -2.4, { sedie: 10 }), o('tondo_180', 0, 5, { sedie: 10 }),
+      o('imperiale', 0, -1.05, { lunghezza: 6, sedie: 20 }),
+      ...griglia([-7.6, -4, 4, 7.6], [1.8, 5.25], (x, z) => o('tondo_180', x, z, { sedie: 10 })),
+      o('tondo_180', -7.6, -2.4, { sedie: 10 }), o('tondo_180', 7.6, -2.4, { sedie: 10 }), o('tondo_180', 0, 5.25, { sedie: 10 }),
       o('bar', 9.9, 0, { rot: 270, lunghezza: 4 }),
       o('buffet', -10.2, 0, { rot: 90, lunghezza: 4.8 }),
       o('pianta', -10.3, -6.3), o('pianta', 10.3, -6.3), o('pianta', -10.3, 6.3), o('pianta', 10.3, 6.3),

@@ -9,6 +9,7 @@
     "lint": "eslint .",
     "preview": "vite preview",
     "test:db": "node scripts/verifica-db.mjs",
+    "test:pianta": "node scripts/verifica-pianta.mjs",
     "deploy:pages": "tsc -b && vite build --mode pages && node -e \"require('fs').copyFileSync('dist/index.html','dist/404.html')\" && gh-pages -d dist --nojekyll -m \"Pubblica su GitHub Pages\""
   },
   "dependencies": {

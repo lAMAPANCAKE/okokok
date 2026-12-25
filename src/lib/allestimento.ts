@@ -51,11 +51,46 @@ export interface Allestimento {
   oggetti: Oggetto[]
   /** Colori di tovaglie e sedie (se manca: tovaglie bianche, sedie in legno naturale) */
   stile?: Stile
+  /** Ospiti da far sedere (se manca si usa il numero del preventivo collegato) */
+  ospiti?: number
 }
 
 export type ColoreTovaglia = 'bianco' | 'avorio' | 'rosso' | 'bordeaux' | 'nero' | 'blu' | 'oro' | 'salvia'
 export type ColoreSedie = 'naturale' | 'bianco' | 'oro' | 'nero'
-export interface Stile { tovaglia?: ColoreTovaglia; sedie?: ColoreSedie }
+export type ColorePiatti = 'bianco' | 'oro' | 'argento' | 'ardesia' | 'verde'
+export type ColorePosate = 'acciaio' | 'oro' | 'nero'
+export type Centrotavola = 'fiori' | 'candele' | 'alto' | 'nessuno'
+export interface Stile {
+  tovaglia?: ColoreTovaglia
+  sedie?: ColoreSedie
+  piatti?: ColorePiatti
+  posate?: ColorePosate
+  /** Bicchieri per coperto, da 1 a 3 */
+  bicchieri?: number
+  centrotavola?: Centrotavola
+}
+
+/** Sottopiatto sotto il piatto bianco; "bianco" è senza sottopiatto. */
+export const PIATTI: { valore: ColorePiatti; etichetta: string; colore: string }[] = [
+  { valore: 'bianco', etichetta: 'Piatto bianco', colore: '#ffffff' },
+  { valore: 'oro', etichetta: 'Sottopiatto oro', colore: '#c8a24f' },
+  { valore: 'argento', etichetta: 'Sottopiatto argento', colore: '#c3c7cd' },
+  { valore: 'ardesia', etichetta: 'Sottopiatto ardesia', colore: '#33363b' },
+  { valore: 'verde', etichetta: 'Sottopiatto salvia', colore: '#7d9379' },
+]
+
+export const POSATE: { valore: ColorePosate; etichetta: string; colore: string }[] = [
+  { valore: 'acciaio', etichetta: 'Acciaio', colore: '#c9ccd1' },
+  { valore: 'oro', etichetta: 'Oro', colore: '#c8a24f' },
+  { valore: 'nero', etichetta: 'Nere', colore: '#26272a' },
+]
+
+export const CENTROTAVOLA: { valore: Centrotavola; etichetta: string }[] = [
+  { valore: 'fiori', etichetta: 'Fiori' },
+  { valore: 'candele', etichetta: 'Candele' },
+  { valore: 'alto', etichetta: 'Fiori alti' },
+  { valore: 'nessuno', etichetta: 'Nessuno' },
+]
 
 export const TOVAGLIE: { valore: ColoreTovaglia; etichetta: string; colore: string; raso?: boolean }[] = [
   { valore: 'bianco', etichetta: 'Bianco', colore: '#fbfaf7' },

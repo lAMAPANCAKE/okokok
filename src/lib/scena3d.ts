@@ -10,9 +10,16 @@ import { OutputPass } from 'three/examples/jsm/postprocessing/OutputPass.js'
 import { RenderPass } from 'three/examples/jsm/postprocessing/RenderPass.js'
 import { UnrealBloomPass } from 'three/examples/jsm/postprocessing/UnrealBloomPass.js'
 import { dentroPoligono, RAPPORTO_RENDER, type Scatto } from './rendering'
-import { SEDIE, TOVAGLIE, estensione, segmentiPareti, voceCatalogo, type Allestimento, type Stile, type Oggetto, type Pavimento, type Punto, type TipoArredo } from './allestimento'
+import { PIATTI, POSATE, SEDIE, TOVAGLIE, estensione, segmentiPareti, voceCatalogo, type Allestimento, type Stile, type Oggetto, type Pavimento, type Punto, type TipoArredo } from './allestimento'
 
 export type Vista = '3d' | 'pianta'
+export type Atmosfera = 'giorno' | 'tramonto' | 'sera'
+/** Luce del rendering finale: cielo, sole e quanto contano lampade e candele. */
+const ATMOSFERE: Record<Atmosfera, { sfumatura: [string, string, string]; nebbia: string; sole: number; coloreSole: string; coloreCielo: string; ambiente: number; lampade: number; candele: number }> = {
+  giorno: { sfumatura: ['#7fb2e5', '#cfe2f3', '#eef2f4'], nebbia: '#e4ecf2', sole: 2.6, coloreSole: '#ffffff', coloreCielo: '#ffffff', ambiente: 1, lampade: 1, candele: 1 },
+  tramonto: { sfumatura: ['#5a6c9c', '#e8a987', '#f6d3a8'], nebbia: '#e6c3a6', sole: 2.4, coloreSole: '#ffb072', coloreCielo: '#ffe0cc', ambiente: 0.8, lampade: 0.9, candele: 1.6 },
+  sera: { sfumatura: ['#070b18', '#141c33', '#26304a'], nebbia: '#161c2c', sole: 0.25, coloreSole: '#9db4e6', coloreCielo: '#8fa3d6', ambiente: 0.28, lampade: 0.75, candele: 3 },
+}
 export type Modo = 'sposta' | 'pareti' | 'calibra'
 
 export interface EventiScena {
@@ -30,7 +37,7 @@ const PASSO_GRIGLIA = 0.25
 // ---------------------------------------------------------------------------
 type Materiale = 'tovaglia' | 'oro' | 'cuscino' | 'legno' | 'legnoScuro' | 'nero' | 'metallo' | 'piatto' | 'foglie' | 'vaso' | 'fiori' | 'intonaco' | 'torta' | 'tessuto' | 'pista' | 'palco'
   | 'prato' | 'ghiaia' | 'telo' | 'vetro' | 'candela' | 'corteccia' | 'siepe' | 'fioriBianchi'
-  | 'laccato' | 'velluto' | 'schermo' | 'rollup' | 'blu' | 'giallo' | 'frassino' | 'paglia' | 'frassinoFine' | 'pagliaFine'
+  | 'stoviglia' | 'sottopiatto' | 'posate' | 'cristallo' | 'tovagliolo' | 'laccato' | 'velluto' | 'schermo' | 'rollup' | 'blu' | 'giallo' | 'frassino' | 'paglia' | 'frassinoFine' | 'pagliaFine'
 
 const mat = (colore: string, roughness = 0.8, metalness = 0, extra: THREE.MeshStandardMaterialParameters = {}) =>
   new THREE.MeshStandardMaterial({ color: colore, roughness, metalness, ...extra })
@@ -377,14 +384,39 @@ function dimensioniTavolo(tipo: TipoArredo, lunghezza: number): [number, number]
   return [lunghezza, 1.2]
 }
 
-/** Coperto (piatto e bicchiere) sul piano del tavolo; (ux, uz) punta verso la sedia. */
-function coperti(posti: { x: number; z: number; ux: number; uz: number }[], altezza: number) {
-  const pezzi: THREE.BufferGeometry[] = []
+/** Calice di circa 20 cm: base, stelo e coppa. */
+const PROFILO_CALICE = [[0.032, 0], [0.03, 0.004], [0.004, 0.01], [0.004, 0.085], [0.024, 0.105], [0.035, 0.14], [0.034, 0.17], [0.028, 0.2]].map(([x, y]) => new THREE.Vector2(x, y))
+
+/** Coperti sul piano del tavolo: piatto, tovagliolo, posate e calici; (ux, uz) punta verso la sedia. */
+function coperti(posti: { x: number; z: number; ux: number; uz: number }[], altezza: number, stile?: Stile, largo = 0.6): Parte[] {
+  if (!posti.length) return []
+  const piatti: THREE.BufferGeometry[] = [], sotto: THREE.BufferGeometry[] = [], posate: THREE.BufferGeometry[] = [], calici: THREE.BufferGeometry[] = [], tovaglioli: THREE.BufferGeometry[] = []
+  const conSotto = !!stile?.piatti && stile.piatti !== 'bianco'
+  const bicchieri = Math.min(3, Math.max(1, Math.round(stile?.bicchieri ?? 2)))
   for (const { x, z, ux, uz } of posti) {
-    pezzi.push(cilindro(0.13, 0.12, 0.015, x, altezza + 0.008, z, 20))
-    pezzi.push(cilindro(0.035, 0.03, 0.12, x - ux * 0.12 - uz * 0.13, altezza + 0.06, z - uz * 0.12 + ux * 0.13, 10))
+    // a: verso destra di chi è seduto; b: verso il centro del tavolo
+    const in3d = (a: number, b: number): [number, number] => [x + uz * a - ux * b, z - ux * a - uz * b]
+    const giro = Math.atan2(ux, uz)
+    if (conSotto) sotto.push(cilindro(0.155, 0.15, 0.008, x, altezza + 0.004, z, 28))
+    const y = altezza + (conSotto ? 0.008 : 0)
+    piatti.push(cilindro(0.13, 0.1, 0.014, x, y + 0.007, z, 28))
+    tovaglioli.push(scatola(0.075, 0.012, 0.15, x, y + 0.02, z, giro))
+    // Con i posti fitti restano una forchetta e un coltello, più vicini al piatto
+    const fila = largo < 0.45 ? [[-0.16, 0.016, 0.19], [0.16, 0.014, 0.2]] : [[-0.185, 0.018, 0.2], [-0.215, 0.018, 0.18], [0.185, 0.014, 0.21], [0.212, 0.02, 0.19]]
+    for (const [a, spesso, lungo] of fila) {
+      const [px, pz] = in3d(a, 0)
+      posate.push(scatola(spesso, 0.005, lungo, px, altezza + 0.004, pz, giro))
+    }
+    for (let i = 0; i < bicchieri; i++) {
+      const [px, pz] = in3d(0.17 - i * 0.08, 0.17 + (i === 1 ? 0.045 : 0))
+      const s = 1 - i * 0.12
+      calici.push(new THREE.LatheGeometry(PROFILO_CALICE, 12).scale(s, s, s).translate(px, altezza, pz))
+    }
   }
-  return pezzi
+  return [
+    [unisci(piatti), 'stoviglia'], [unisci(tovaglioli), 'tovagliolo'], [unisci(posate), 'posate'], [unisci(calici), 'cristallo'],
+    ...(sotto.length ? [[unisci(sotto), 'sottopiatto'] as Parte] : []),
+  ]
 }
 
 /** Sedie rivolte verso il tavolo; (ux, uz) è la direzione dal tavolo alla sedia (di default dal centro). */
@@ -392,14 +424,30 @@ function sedieAttorno(posti: { x: number; z: number; ux?: number; uz?: number }[
   return sedieConMatrici(posti.map((p) => new THREE.Matrix4().makeRotationY(Math.atan2(p.ux ?? p.x, p.uz ?? p.z)).setPosition(p.x, 0, p.z)))
 }
 
-function centrotavola(x = 0, z = 0): Parte[] {
+function centrotavola(x = 0, z = 0, tipo: Stile['centrotavola'] = 'fiori'): Parte[] {
+  if (tipo === 'nessuno') return []
+  if (tipo === 'candele') {
+    const punti = [[0, 0, 0.2], [0.13, 0.05, 0.13], [-0.1, 0.1, 0.16], [-0.03, -0.13, 0.11]]
+    return [
+      [unisci(punti.map(([a, b, h]) => cilindro(0.035, 0.035, h, x + a, 0.765 + h / 2, z + b, 14))), 'fioriBianchi'],
+      [unisci(punti.map(([a, b, h]) => pezzo(new THREE.SphereGeometry(0.014, 8, 6).scale(1, 1.9, 1), x + a, 0.765 + h + 0.03, z + b))), 'candela'],
+      [unisci(punti.map(([a, b]) => cilindro(0.055, 0.05, 0.012, x + a, 0.771, z + b, 16))), 'oro'],
+    ]
+  }
+  if (tipo === 'alto') {
+    const chioma: [number, number, number][] = [[0, 1.5, 0], [0.15, 1.44, 0.06], [-0.14, 1.45, 0.08], [0.05, 1.43, -0.16], [-0.08, 1.4, -0.1], [0.09, 1.4, 0.16], [0, 1.6, 0.03]]
+    return [
+      [unisci([cilindro(0.012, 0.012, 0.6, x, 1.065, z, 8), cilindro(0.09, 0.1, 0.015, x, 0.772, z, 20), cilindro(0.07, 0.03, 0.08, x, 1.36, z, 14)]), 'oro'],
+      ...fioriSu(chioma.map(([a, y, b]) => [x + a, y, z + b]), 0.12),
+    ]
+  }
   return [
     [cilindro(0.06, 0.05, 0.22, x, 0.87, z, 12), 'piatto'],
     [pezzo(new THREE.IcosahedronGeometry(0.13, 1), x, 1.02, z), 'fiori'],
   ]
 }
 
-function costruisciParti(o: Oggetto, altezzaPareti: number): Parte[] {
+function costruisciParti(o: Oggetto, altezzaPareti: number, stile?: Stile): Parte[] {
   const v = voceCatalogo(o.tipo)
   const sedie = v.sedie ? Math.min(o.sedie ?? v.sedie.iniziali, o.tipo === 'imperiale' ? 200 : v.sedie.max) : 0
   const lunghezza = o.lunghezza ?? v.lunghezza?.iniziale ?? 1
@@ -410,11 +458,11 @@ function costruisciParti(o: Oggetto, altezzaPareti: number): Parte[] {
       const posti = postiTavolo(o.tipo, sedie, 0)
       return [
         [unisci([cilindro(r + 0.03, r + 0.1, 0.76, 0, 0.38, 0, 48)]), 'tovaglia'],
-        ...(posti.length ? [[unisci(coperti(posti.map((p) => {
+        ...coperti(posti.map((p) => {
           const ux = p.x / (r + 0.32), uz = p.z / (r + 0.32)
-          return { x: ux * (r - 0.22), z: uz * (r - 0.22), ux, uz }
-        }), 0.765)), 'piatto'] as Parte] : []),
-        ...centrotavola(),
+          return { x: ux * (r - 0.19), z: uz * (r - 0.19), ux, uz }
+        }), 0.765, stile, (2 * Math.PI * (r - 0.19)) / sedie),
+        ...centrotavola(0, 0, stile?.centrotavola),
         ...sedieAttorno(posti),
       ]
     }
@@ -430,10 +478,10 @@ function costruisciParti(o: Oggetto, altezzaPareti: number): Parte[] {
       })
       const fiori: Parte[] = []
       const n = Math.max(1, Math.round(l / 1.8))
-      for (let i = 0; i < n; i++) fiori.push(...centrotavola(-l / 2 + ((i + 0.5) * l) / n, 0))
+      for (let i = 0; i < n; i++) fiori.push(...centrotavola(-l / 2 + ((i + 0.5) * l) / n, 0, stile?.centrotavola))
       return [
         [scatola(l + 0.06, 0.76, p + 0.06, 0, 0.38, 0), 'tovaglia'],
-        ...(bordo.length ? [[unisci(coperti(bordo, 0.765)), 'piatto'] as Parte] : []),
+        ...coperti(bordo, 0.765, stile),
         ...fiori,
         ...sedieAttorno(posti.map((sd, k) => ({ ...sd, ux: bordo[k].ux, uz: bordo[k].uz }))),
       ]
@@ -588,7 +636,7 @@ function costruisciParti(o: Oggetto, altezzaPareti: number): Parte[] {
       for (let x = -lunghezza / 2 + 0.1; x <= lunghezza / 2 - 0.1; x += 0.22) ghirlanda.push([x, 0.62 + Math.sin(x * 3) * 0.08, p / 2 + 0.06])
       return [
         [scatola(lunghezza + 0.06, 0.76, p + 0.06, 0, 0.38, 0), 'tovaglia'],
-        ...(posti.length ? [[unisci(coperti(posti.map((s) => ({ x: s.x, z: -p / 2 + 0.2, ux: 0, uz: -1 })), 0.765)), 'piatto'] as Parte] : []),
+        ...coperti(posti.map((s) => ({ x: s.x, z: -p / 2 + 0.2, ux: 0, uz: -1 })), 0.765, stile),
         ...fioriSu(ghirlanda, 0.09),
         ...centrotavola(0, 0.1),
         ...sedieAttorno(posti.map((sd) => ({ ...sd, ux: 0, uz: -1 }))),
@@ -789,7 +837,9 @@ function fioriSu(punti: [number, number, number][], r = 0.12): Parte[] {
   ]
 }
 
-const chiaveOggetto = (o: Oggetto, altezza: number) => `${o.tipo}|${o.sedie ?? ''}|${o.lunghezza ?? ''}|${['colonna', 'tenda', 'palco_americana'].includes(o.tipo) ? altezza : ''}`
+/** Scelte della tavola che cambiano le forme e non solo i colori */
+const chiaveTavola = (s?: Stile) => `${s?.piatti && s.piatti !== 'bianco' ? 's' : ''}${s?.bicchieri ?? 2}${s?.centrotavola ?? 'fiori'}`
+const chiaveOggetto = (o: Oggetto, altezza: number, stile?: Stile) => `${voceCatalogo(o.tipo).categoria === 'Tavoli' ? chiaveTavola(stile) : ''}|${o.tipo}|${o.sedie ?? ''}|${o.lunghezza ?? ''}|${['colonna', 'tenda', 'palco_americana'].includes(o.tipo) ? altezza : ''}`
 
 // ---------------------------------------------------------------------------
 // Scena
@@ -806,6 +856,11 @@ function creaMateriali(): Record<Materiale, THREE.MeshStandardMaterial> {
     nero: mat('#1f2328', 0.6),
     metallo: mat('#c9ccd1', 0.25, 0.9),
     piatto: mat('#ffffff', 0.3),
+    stoviglia: mat('#ffffff', 0.18),
+    sottopiatto: mat('#c8a24f', 0.35, 0.6),
+    posate: mat('#c9ccd1', 0.25, 0.9),
+    cristallo: mat('#dfe9ee', 0.05, 0.1, { transparent: true, opacity: 0.45, depthWrite: false }),
+    tovagliolo: mat('#f4f1ea', 0.95),
     foglie: mat('#3f7a3a', 0.8, 0, { flatShading: true }),
     vaso: mat('#b5643c', 0.8),
     fiori: mat('#e8a3b5', 0.7, 0, { flatShading: true }),
@@ -1129,7 +1184,8 @@ export class Scena3D {
    * interne, riflessi ambientali, occlusione ambientale, leggero bagliore e cielo.
    * Restituisce un JPEG per scatto; avanzamento(n, foto) viene chiamato dopo ogni scatto.
    */
-  async rendering(scatti: Scatto[], larghezza: number, avanzamento: (n: number, foto: Blob) => void, rapporto = RAPPORTO_RENDER): Promise<Blob[]> {
+  async rendering(scatti: Scatto[], larghezza: number, avanzamento: (n: number, foto: Blob) => void, rapporto = RAPPORTO_RENDER, atmosfera: Atmosfera = 'giorno'): Promise<Blob[]> {
+    const luce = ATMOSFERE[atmosfera]
     const altezza = Math.round(larghezza / rapporto)
     const nascosti = [this.evidenzia, this.aiuti, this.anteprima, this.griglia, this.etichette, this.soffittoSerata].filter((o): o is NonNullable<typeof o> => !!o && o.visible)
     nascosti.forEach((o) => (o.visible = false))
@@ -1150,18 +1206,29 @@ export class Scena3D {
     this.scena.environmentIntensity = 0.45
     const cielo = textureCanvas(256, (c, d) => {
       const g = c.createLinearGradient(0, 0, 0, d)
-      g.addColorStop(0, '#7fb2e5')
-      g.addColorStop(0.55, '#cfe2f3')
-      g.addColorStop(1, '#eef2f4')
+      luce.sfumatura.forEach((colore, i) => g.addColorStop([0, 0.55, 1][i], colore))
       c.fillStyle = g
       c.fillRect(0, 0, d, d)
     })
     this.scena.background = cielo
-    nebbia.color.set('#e4ecf2')
-    this.cielo.intensity = 0.55
-    this.sole.intensity = 2.6
-    const soffitto = this.allestimento ? this.costruisciSoffitto(this.allestimento) : null
+    nebbia.color.set(luce.nebbia)
+    const [coloreSole, coloreCielo, posizioneSole] = [this.sole.color.clone(), this.cielo.color.clone(), this.sole.position.clone()]
+    const coloreTerreno = (this.terreno.material as THREE.MeshStandardMaterial).color.clone()
+    if (atmosfera !== 'giorno') {
+      ;(this.terreno.material as THREE.MeshStandardMaterial).color.set(luce.nebbia)
+      this.sole.color.set(luce.coloreSole)
+      this.cielo.color.set(luce.coloreCielo)
+      // Il sole basso allunga le ombre
+      if (atmosfera === 'tramonto') this.sole.position.y = this.sole.target.position.y + (this.sole.position.y - this.sole.target.position.y) * 0.4
+    }
+    const candela = this.materiali.candela
+    const lumeCandela = candela.emissiveIntensity
+    candela.emissiveIntensity = lumeCandela * luce.candele
+    this.sole.intensity = luce.sole
+    const soffitto = this.allestimento ? this.costruisciSoffitto(this.allestimento, 16, luce.lampade) : null
     if (soffitto) this.scena.add(soffitto)
+    const luciSera = this.allestimento && atmosfera === 'sera' ? this.costruisciLuciSera(this.allestimento) : null
+    if (luciSera) this.scena.add(luciSera)
 
     this.renderer.setPixelRatio(1)
     this.renderer.setSize(larghezza, altezza, false)
@@ -1186,9 +1253,10 @@ export class Scena3D {
         camera.updateProjectionMatrix()
         if (soffitto) soffitto.visible = s.interno
         // Dentro la sala luce ambiente più morbida, fuori pieno giorno
-        this.cielo.intensity = s.interno ? 0.45 : 0.55
-        this.scena.environmentIntensity = s.interno ? 0.5 : 0.45
+        this.cielo.intensity = (s.interno ? 0.45 : 0.55) * luce.ambiente
+        this.scena.environmentIntensity = (s.interno ? 0.5 : 0.45) * luce.ambiente
         this.renderer.toneMappingExposure = s.interno ? 0.82 : 1.05
+        if (luciSera) luciSera.visible = !s.interno
         const distanza = camera.position.distanceTo(new THREE.Vector3(...s.obiettivo))
         nebbia.near = distanza * 2.5 + 20
         nebbia.far = distanza * 6 + 120
@@ -1217,6 +1285,15 @@ export class Scena3D {
           }
         })
       }
+      if (luciSera) {
+        this.scena.remove(luciSera)
+        luciSera.traverse((o) => o instanceof THREE.Mesh && o.geometry.dispose())
+      }
+      candela.emissiveIntensity = lumeCandela
+      ;(this.terreno.material as THREE.MeshStandardMaterial).color.copy(coloreTerreno)
+      this.sole.color.copy(coloreSole)
+      this.sole.position.copy(posizioneSole)
+      this.cielo.color.copy(coloreCielo)
       this.scena.environment = null
       this.scena.background = sfondo
       nebbia.color.copy(coloreNebbia)
@@ -1231,6 +1308,26 @@ export class Scena3D {
       this.richiedi()
     }
     return risultati
+  }
+
+  /** Di sera, viste dall'alto e all'aperto: luci calde sospese sopra tavoli e zone allestite. */
+  private costruisciLuciSera(a: Allestimento): THREE.Group {
+    const gruppo = new THREE.Group()
+    const [x0, z0, x1, z1] = estensione(a)
+    const lato = Math.max(3.5, Math.sqrt(((x1 - x0) * (z1 - z0)) / 14))
+    const celle = new Map<string, { x: number; z: number; n: number }>()
+    for (const o of a.oggetti) {
+      if (['giardino', 'siepe', 'albero', 'vialetto', 'tenda', 'colonna', 'pianta'].includes(o.tipo)) continue
+      const k = `${Math.floor((o.x - x0) / lato)}|${Math.floor((o.z - z0) / lato)}`
+      const c = celle.get(k) ?? { x: 0, z: 0, n: 0 }
+      celle.set(k, { x: c.x + o.x, z: c.z + o.z, n: c.n + 1 })
+    }
+    for (const { x, z, n } of [...celle.values()].sort((p, q) => q.n - p.n).slice(0, 14)) {
+      const l = new THREE.PointLight('#ffc98a', lato * lato * 1.6, lato * 3.5, 2)
+      l.position.set(x / n, 3, z / n)
+      gruppo.add(l)
+    }
+    return gruppo
   }
 
   /** Soffitto della sala con plafoniere e luci calde, solo per il rendering. */
@@ -1282,6 +1379,15 @@ export class Scena3D {
     m.tovaglia.color.set(t.colore)
     m.tovaglia.roughness = t.raso ? 0.35 : 0.95
     m.tovaglia.metalness = t.raso ? 0.15 : 0
+    const piatti = PIATTI.find((x) => x.valore === stile?.piatti) ?? PIATTI[0]
+    m.sottopiatto.color.set(piatti.colore)
+    m.sottopiatto.metalness = piatti.valore === 'oro' || piatti.valore === 'argento' ? 0.6 : 0
+    m.sottopiatto.roughness = m.sottopiatto.metalness ? 0.35 : 0.75
+    const posate = POSATE.find((x) => x.valore === stile?.posate) ?? POSATE[0]
+    m.posate.color.set(posate.colore)
+    m.posate.metalness = posate.valore === 'nero' ? 0.2 : 0.85
+    // Il tovagliolo si stacca dalla tovaglia: chiaro sulle scure, sabbia sulle chiare
+    m.tovagliolo.color.set(['bianco', 'avorio'].includes(t.valore) ? '#d9cdb8' : '#f6f3ec')
     const sd = SEDIE.find((x) => x.valore === stile?.sedie) ?? SEDIE[0]
     const naturale = sd.valore === 'naturale'
     if (!this.legnoSedie) this.legnoSedie = { map: m.frassinoFine.map, paglia: m.pagliaFine.map }
@@ -1482,13 +1588,13 @@ export class Scena3D {
       }
     }
     for (const o of a.oggetti) {
-      const chiave = chiaveOggetto(o, a.pareti.altezza)
+      const chiave = chiaveOggetto(o, a.pareti.altezza, a.stile)
       let voce = this.oggetti.get(o.id)
       if (!voce || voce.chiave !== chiave) {
         if (voce) this.arredi.remove(voce.gruppo)
         let parti = this.cacheParti.get(chiave)
         if (!parti) {
-          parti = costruisciParti(o, a.pareti.altezza)
+          parti = costruisciParti(o, a.pareti.altezza, a.stile)
           this.cacheParti.set(chiave, parti)
         }
         const gruppo = new THREE.Group()

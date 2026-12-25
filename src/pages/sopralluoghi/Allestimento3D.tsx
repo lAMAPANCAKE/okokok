@@ -1,5 +1,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
 import { Link, useParams } from 'react-router-dom'
+import PannelloTavoli from '../../components/PannelloTavoli'
+import Pianta2D from '../../components/Pianta2D'
 import { Avviso, Bottone, Caricamento, Input, Select } from '../../components/ui'
 import {
   CATALOGO, PAVIMENTI, SEDIE, TOVAGLIE, allestimentoIniziale, lunghezzaSegmento, normalizzaAllestimento, postiOggetto, postoLibero, riepilogo, sedieMaxImperiale,
@@ -9,16 +11,21 @@ import { compare, ingrandisce, sfuma } from '../../lib/animazioni'
 import { caricaFile, linkFirmati } from '../../lib/file'
 import { formatData } from '../../lib/format'
 import { MODELLI, type Modello } from '../../lib/modelli'
+import { scaricaPdfPianta } from '../../lib/pdfPianta'
+import { controllaSala, disponiTavoli, eTavolo, type OpzioniDisposizione } from '../../lib/pianta'
 import { scaricaPdfRendering } from '../../lib/pdfRendering'
 import { pianificaScatti, type Scatto } from '../../lib/rendering'
-import { Scena3D, type Modo, type Vista } from '../../lib/scena3d'
+import { Scena3D, type Atmosfera, type Modo } from '../../lib/scena3d'
 import { messaggioErrore, supabase } from '../../lib/supabase'
 import type { FileSopralluogo, Sopralluogo } from '../../lib/types'
 import { oppureErrore, useDati } from '../../lib/useDati'
 import { Icona } from '../../components/aree'
 import Presentazione3D from './Presentazione3D'
 
-type Pannello = 'arredi' | 'modelli' | 'stanza' | 'riepilogo'
+/** Sul computer pianta e 3D stanno anche affiancate */
+type Vista = '3d' | 'pianta' | 'affiancate'
+const VISTE: { valore: Vista; etichetta: string }[] = [{ valore: '3d', etichetta: '3D' }, { valore: 'pianta', etichetta: 'Pianta' }, { valore: 'affiancate', etichetta: 'Insieme' }]
+type Pannello = 'tavoli' | 'arredi' | 'modelli' | 'stanza' | 'riepilogo'
 const CATEGORIE: CategoriaArredo[] = ['Tavoli', 'Sedute', 'Cerimonia', 'Servizio', 'Intrattenimento', 'Aziendale', 'Decoro', 'Esterno']
 const MAX_STORIA = 60
 
@@ -35,12 +42,17 @@ export default function Allestimento3D() {
   const { id } = useParams() as { id: string }
   const { dati, errore: erroreCaricamento, caricamento, ricarica } = useDati(async () => {
     const [s, file] = await Promise.all([
-      supabase.from('sopralluoghi').select('id, titolo, data, misure, allestimento').eq('id', id).single(),
+      supabase.from('sopralluoghi').select('id, titolo, data, misure, evento_id, allestimento').eq('id', id).single(),
       supabase.from('sopralluogo_file').select('*').eq('sopralluogo_id', id).order('created_at'),
     ])
-    const sopralluogo = oppureErrore(s) as Pick<Sopralluogo, 'id' | 'titolo' | 'data' | 'misure'> & { allestimento: Partial<Allestimento> | null }
+    const sopralluogo = oppureErrore(s) as Pick<Sopralluogo, 'id' | 'titolo' | 'data' | 'misure' | 'evento_id'> & { allestimento: Partial<Allestimento> | null }
+    // Ospiti attesi: dal preventivo dell'evento, meglio se già accettato. Se manca, si scrivono a mano.
+    const { data: preventivi } = sopralluogo.evento_id
+      ? await supabase.from('preventivi').select('ospiti, stato').eq('evento_id', sopralluogo.evento_id).not('ospiti', 'is', null).order('created_at', { ascending: false })
+      : { data: [] }
+    const preventivo = preventivi?.find((p) => p.stato === 'accettato') ?? preventivi?.find((p) => p.stato !== 'rifiutato')
     const files = (oppureErrore(file) as FileSopralluogo[]).filter(immagine)
-    return { s: sopralluogo, file: files, url: await linkFirmati('sopralluoghi', files.map((f) => f.file_path)) }
+    return { s: sopralluogo, ospitiPreventivo: (preventivo?.ospiti as number | undefined) ?? null, file: files, url: await linkFirmati('sopralluoghi', files.map((f) => f.file_path)) }
   }, [id])
 
   if (caricamento && !dati) return <Caricamento />
@@ -48,8 +60,9 @@ export default function Allestimento3D() {
   return <EditorAllestimento key={dati.s.id} {...dati} ricarica={ricarica} />
 }
 
-function EditorAllestimento({ s, file, url, ricarica }: {
+function EditorAllestimento({ s, ospitiPreventivo, file, url, ricarica }: {
   s: Pick<Sopralluogo, 'id' | 'titolo' | 'data' | 'misure'> & { allestimento: Partial<Allestimento> | null }
+  ospitiPreventivo: number | null
   file: FileSopralluogo[]
   url: Map<string, string>
   ricarica: () => Promise<void>
@@ -58,7 +71,9 @@ function EditorAllestimento({ s, file, url, ricarica }: {
   const [storia, setStoria] = useState<Allestimento[]>([])
   const [modificato, setModificato] = useState(false)
   const [selezionato, setSelezionato] = useState<string | null>(null)
-  const [vista, setVista] = useState<Vista>('3d')
+  const [vista, setVista] = useState<Vista>(() => (window.matchMedia('(min-width: 1200px)').matches ? 'affiancate' : '3d'))
+  const [inquadrata, setInquadrata] = useState(0)
+  const [atmosfera, setAtmosfera] = useState<Atmosfera>('giorno')
   const [modo, setModo] = useState<Modo>('sposta')
   const [aggancio, setAggancio] = useState(true)
   const [numeri, setNumeri] = useState(true)
@@ -154,10 +169,20 @@ function EditorAllestimento({ s, file, url, ricarica }: {
     if (daInquadrare.current) {
       daInquadrare.current = false
       scena.current?.inquadra()
+      setInquadrata((n) => n + 1)
     }
   }, [allestimento, url])
   useEffect(() => scena.current?.seleziona(selezionato), [selezionato])
-  useEffect(() => scena.current?.impostaVista(vista), [vista])
+  // Per disegnare i muri e mettere in scala la planimetria si lavora sulla scena vista dall'alto
+  const disegnaDaAlto = modo !== 'sposta'
+  const mostraPianta = !disegnaDaAlto && !presenta && vista !== '3d'
+  const affiancate = mostraPianta && vista === 'affiancate'
+  useEffect(() => scena.current?.impostaVista(disegnaDaAlto ? 'pianta' : '3d'), [disegnaDaAlto])
+  // Quando lo spazio della scena cambia, la sala torna tutta visibile
+  useEffect(() => {
+    const t = requestAnimationFrame(() => scena.current?.inquadra())
+    return () => cancelAnimationFrame(t)
+  }, [affiancate])
   useEffect(() => scena.current?.impostaModo(modo), [modo])
   useEffect(() => scena.current?.impostaAggancio(aggancio), [aggancio])
   useEffect(() => scena.current?.impostaNumeri(numeri), [numeri])
@@ -230,6 +255,35 @@ function EditorAllestimento({ s, file, url, ricarica }: {
     return () => window.removeEventListener('keydown', tasto)
   }, [annulla, elimina, ruota])
 
+  const ospiti = allestimento.ospiti ?? ospitiPreventivo
+  const controlli = useMemo(() => controllaSala(allestimento, ospiti), [allestimento, ospiti])
+  const problemi = useMemo(() => new Set(controlli.filter((c) => c.livello === 'errore').flatMap((c) => c.ids)), [controlli])
+  const sposta = useCallback((oid: string, x: number, z: number) => modificaOggetto(oid, { x, z }), [modificaOggetto])
+
+  function disponi(opz: OpzioniDisposizione) {
+    try {
+      const esito = disponiTavoli(allestimento, opz, nuovoId)
+      if (!esito.tavoli && esito.mancano) return setMessaggio({ tipo: 'errore', testo: 'Nessun tavolo ci sta: libera spazio, scegli un tavolo più piccolo o un passaggio più stretto.' })
+      modifica((a) => ({ ...a, ospiti: opz.ospiti, oggetti: esito.oggetti }))
+      setSelezionato(null)
+      if (vista === '3d') setVista('pianta')
+      const passaggio = `${Math.round(esito.passaggio * 100)} cm di passaggio`
+      setMessaggio(esito.mancano
+        ? { tipo: 'errore', testo: `In questa sala ci stanno ${esito.seduti} ospiti: ne restano fuori ${esito.mancano}. Prova più posti per tavolo o un passaggio più stretto.` }
+        : { tipo: 'successo', testo: `${esito.seduti} ospiti seduti in ${esito.oggetti.filter(eTavolo).length} tavoli, almeno ${passaggio}.` })
+    } catch (e) {
+      setMessaggio({ tipo: 'errore', testo: messaggioErrore(e) })
+    }
+  }
+
+  /** Numera da sinistra a destra, partendo dal fondo della sala. */
+  function rinumera() {
+    const ordine = allestimento.oggetti.filter((o) => eTavolo(o) && o.tipo !== 'sposi').sort((p, q) => Math.round(p.z - q.z) || p.x - q.x)
+    const numeri = new Map(ordine.map((o, i) => [o.id, i + 1]))
+    modifica((a) => ({ ...a, oggetti: a.oggetti.map((o) => (numeri.has(o.id) ? { ...o, numero: numeri.get(o.id) } : o)) }))
+    setMessaggio({ tipo: 'successo', testo: `${ordine.length} tavoli rinumerati.` })
+  }
+
   function applicaModello(m: Modello) {
     const vuoto = !allestimento.oggetti.length
     if (!vuoto && !confirm(`Caricare “${m.nome}”? Pareti e arredi attuali vengono sostituiti (puoi sempre annullare).`)) return
@@ -266,6 +320,7 @@ function EditorAllestimento({ s, file, url, ricarica }: {
     setSelezionato(null)
     setModo('sposta')
     const scatti = pianificaScatti(allestimento)
+    setAtmosfera('giorno')
     setGalleria({ fase: 'scelta', scatti, scelti: scatti.map(() => true), qualita: window.matchMedia('(max-width: 767px)').matches ? 1280 : 1920, foto: [], aperta: null, salvataggio: false })
   }
 
@@ -279,7 +334,7 @@ function EditorAllestimento({ s, file, url, ricarica }: {
       await sc.rendering(scatti, larghezza, (n, blob) => {
         const foto = { titolo: scatti[n - 1].titolo, blob, url: URL.createObjectURL(blob) }
         setGalleria((g) => g && { ...g, foto: [...g.foto, foto] })
-      }, rapporto)
+      }, rapporto, atmosfera)
       setGalleria((g) => g && { ...g, fase: 'pronta' })
     } catch (e) {
       setGalleria((g) => g && { ...g, fase: 'pronta' })
@@ -329,7 +384,22 @@ function EditorAllestimento({ s, file, url, ricarica }: {
   return (
     <div className={`fixed inset-0 z-40 flex flex-col md:flex-row ${presenta ? 'bg-[#0d0d0f]' : 'bg-slate-100'}`}>
       <div className="relative min-h-0 flex-1">
-        <div ref={contenitore} className="absolute inset-0" />
+        <div ref={contenitore} className={`absolute inset-y-0 right-0 ${affiancate ? 'left-0 md:left-1/2' : 'left-0'}`} />
+        {mostraPianta && (
+          <div className={`absolute inset-y-0 left-0 ${affiancate ? 'right-0 border-slate-300 md:right-1/2 md:border-r' : 'right-0'}`}>
+            <Pianta2D
+              allestimento={allestimento}
+              selezionato={selezionato}
+              problemi={problemi}
+              aggancio={aggancio}
+              numeri={numeri}
+              urlPlanimetria={allestimento.planimetria ? url.get(allestimento.planimetria.file_path) : undefined}
+              inquadra={inquadrata}
+              onSeleziona={setSelezionato}
+              onSposta={sposta}
+            />
+          </div>
+        )}
 
         {presenta && (
           <Presentazione3D allestimento={allestimento} titolo={s.titolo} scena={scena.current} numeri={numeri} onNumeri={setNumeri} onEsci={() => setPresenta(false)} />
@@ -337,8 +407,8 @@ function EditorAllestimento({ s, file, url, ricarica }: {
 
         {!presenta && <>
         {/* Barra superiore */}
-        <div className="pointer-events-none absolute inset-x-0 top-0 flex items-start justify-between gap-2 p-3">
-          <div className="pointer-events-auto flex min-w-0 items-center gap-2 rounded-2xl bg-white/90 px-3 py-2 shadow-sm ring-1 ring-slate-200 backdrop-blur">
+        <div className="pointer-events-none absolute inset-x-0 top-0 flex items-start justify-between gap-2 p-3 max-sm:flex-wrap">
+          <div className="pointer-events-auto flex min-w-0 items-center gap-2 max-sm:w-full rounded-2xl bg-white/90 px-3 py-2 shadow-sm ring-1 ring-slate-200 backdrop-blur">
             <Link
               to={`/sopralluoghi/${s.id}`}
               onClick={(e) => { if (modificato && !confirm('Uscire senza salvare le modifiche?')) e.preventDefault() }}
@@ -349,11 +419,11 @@ function EditorAllestimento({ s, file, url, ricarica }: {
             </Link>
             <div className="min-w-0">
               <p className="truncate text-sm font-semibold">{s.titolo}</p>
-              <p className="text-xs text-slate-500">Allestimento 3D · {formatData(s.data)}</p>
+              <p className="truncate text-xs text-slate-500">{r.coperti ? `${r.coperti} coperti` : 'Allestimento'} · {formatData(s.data)}</p>
             </div>
           </div>
-          <div className="pointer-events-auto flex gap-2">
-            <BottoneMappa onClick={annulla} disabled={!storia.length} etichetta="Annulla (Ctrl+Z)">↶</BottoneMappa>
+          <div className="pointer-events-auto ml-auto flex gap-2">
+            <span className="hidden sm:block"><BottoneMappa onClick={annulla} disabled={!storia.length} etichetta="Annulla (Ctrl+Z)">↶</BottoneMappa></span>
             <Bottone
               variante="secondario"
               className="min-h-10 px-3 text-sm shadow-sm"
@@ -374,22 +444,28 @@ function EditorAllestimento({ s, file, url, ricarica }: {
         </div>
 
         {/* Vista e opzioni */}
-        <div className="absolute top-20 left-3 flex flex-col gap-2">
+        <div className="absolute top-[72px] left-3 flex flex-col items-start gap-2 sm:top-20">
           <div className="flex overflow-hidden rounded-xl bg-white shadow-sm ring-1 ring-slate-200">
-            {(['3d', 'pianta'] as Vista[]).map((v) => (
-              <button key={v} onClick={() => setVista(v)} className={`min-h-10 px-3 text-sm font-medium ${vista === v ? 'bg-slate-900 text-white' : 'text-slate-700'}`}>
-                {v === '3d' ? '3D' : 'Pianta'}
+            {VISTE.map((v) => (
+              <button
+                key={v.valore}
+                aria-pressed={vista === v.valore}
+                onClick={() => { setVista(v.valore); setModo('sposta') }}
+                className={`min-h-10 px-3 text-sm font-medium ${v.valore === 'affiancate' ? 'hidden md:block' : ''} ${vista === v.valore ? 'bg-slate-900 text-white' : 'text-slate-700'}`}
+              >
+                {v.etichetta}
               </button>
             ))}
           </div>
-          <BottoneMappa onClick={() => scena.current?.inquadra()} etichetta="Inquadra la sala">⤢</BottoneMappa>
+          <span className="contents sm:hidden"><BottoneMappa onClick={annulla} disabled={!storia.length} etichetta="Annulla l'ultima modifica">↶</BottoneMappa></span>
+          <BottoneMappa onClick={() => { scena.current?.inquadra(); setInquadrata((n) => n + 1) }} etichetta="Inquadra la sala">⤢</BottoneMappa>
           <BottoneMappa onClick={() => setAggancio((v) => !v)} attivo={aggancio} etichetta="Griglia e aggancio a 25 cm">#</BottoneMappa>
           <BottoneMappa onClick={() => setNumeri((v) => !v)} attivo={numeri} etichetta="Numeri dei tavoli">T1</BottoneMappa>
-          <BottoneMappa onClick={() => void scattaRender()} etichetta="Render realistico di questa vista"><Icona nome="fotocamera" className="h-5 w-5" /></BottoneMappa>
+          {(!mostraPianta || affiancate) && <BottoneMappa onClick={() => void scattaRender()} etichetta="Render realistico della vista 3D"><Icona nome="fotocamera" className="h-5 w-5" /></BottoneMappa>}
         </div>
 
         {/* Messaggi e istruzioni */}
-        <div className="pointer-events-none absolute top-20 right-3 left-36 flex justify-center">
+        <div className="pointer-events-none absolute top-32 right-3 left-16 flex sm:top-20 sm:left-36 justify-center">
           <div className="pointer-events-auto w-full max-w-sm space-y-2">
             {modo === 'pareti' && (
               <Avviso tipo="info">
@@ -484,13 +560,13 @@ function EditorAllestimento({ s, file, url, ricarica }: {
       {/* Pannello laterale (in basso sul telefono) */}
       <aside className={`${presenta ? 'hidden' : 'flex'} flex-col border-slate-200 bg-white md:h-full md:w-80 md:border-l ${pannelloAperto ? 'max-h-[45vh] md:max-h-none' : ''} border-t md:border-t-0`}>
         <div className="flex items-center border-b border-slate-200">
-          {(['arredi', 'modelli', 'stanza', 'riepilogo'] as Pannello[]).map((p) => (
+          {(['tavoli', 'arredi', 'modelli', 'stanza', 'riepilogo'] as Pannello[]).map((p) => (
             <button
               key={p}
               onClick={() => { setPannello(p); setPannelloAperto(true) }}
               className={`min-h-11 flex-1 text-sm font-medium capitalize ${pannello === p && pannelloAperto ? 'border-b-2 border-slate-900 text-slate-900' : 'text-slate-500'}`}
             >
-              {p === 'riepilogo' ? <>Totale<span className="hidden sm:inline"> · {r.coperti || r.cerimonia}</span></> : p === 'stanza' ? 'Sala' : p}
+              {p === 'riepilogo' ? 'Totale' : p === 'stanza' ? 'Sala' : p}
             </button>
           ))}
           <button className="min-h-11 px-3 text-slate-500 md:hidden" onClick={() => setPannelloAperto((v) => !v)} aria-label={pannelloAperto ? 'Chiudi pannello' : 'Apri pannello'}>
@@ -499,6 +575,26 @@ function EditorAllestimento({ s, file, url, ricarica }: {
         </div>
         {pannelloAperto && (
           <div className="min-h-0 flex-1 overflow-y-auto p-3">
+            {pannello === 'tavoli' && (
+              <PannelloTavoli
+                allestimento={allestimento}
+                ospiti={ospiti}
+                daPreventivo={allestimento.ospiti === undefined}
+                controlli={controlli}
+                onOspiti={(n) => modifica((a) => ({ ...a, ospiti: n }))}
+                onDisponi={disponi}
+                onSeleziona={(oid) => { setSelezionato(oid); if (vista === '3d') setVista('pianta') }}
+                onRinumera={rinumera}
+                onStile={(st) => modifica((a) => ({ ...a, stile: { ...a.stile, ...st } }))}
+                onPdf={async (formato) => {
+                  try {
+                    await scaricaPdfPianta(allestimento, { titolo: s.titolo, data: s.data, ospiti, formato })
+                  } catch (e) {
+                    setMessaggio({ tipo: 'errore', testo: `PDF non creato: ${messaggioErrore(e)}` })
+                  }
+                }}
+              />
+            )}
             {pannello === 'arredi' && <PannelloArredi onAggiungi={aggiungi} vuoto={!allestimento.oggetti.length} onModelli={() => setPannello('modelli')} />}
             {pannello === 'modelli' && <PannelloModelli onScegli={applicaModello} />}
             {pannello === 'stanza' && (
@@ -511,12 +607,11 @@ function EditorAllestimento({ s, file, url, ricarica }: {
                 modifica={modifica}
                 onDisegna={() => {
                   modifica((a) => ({ ...a, pareti: { ...a.pareti, punti: [], chiusa: false }, foto_pareti: {} }))
-                  setVista('pianta')
                   setModo('pareti')
                   setSelezionato(null)
                 }}
-                onContinua={() => { setVista('pianta'); setModo('pareti') }}
-                onCalibra={() => { setVista('pianta'); setModo('calibra'); setCalibrazione([]); setSelezionato(null) }}
+                onContinua={() => setModo('pareti')}
+                onCalibra={() => { setModo('calibra'); setCalibrazione([]); setSelezionato(null) }}
               />
             )}
             {pannello === 'riepilogo' && <PannelloRiepilogo r={r} />}
@@ -528,6 +623,8 @@ function EditorAllestimento({ s, file, url, ricarica }: {
         <FinestraRendering
           galleria={galleria}
           titolo={s.titolo}
+          atmosfera={atmosfera}
+          onAtmosfera={setAtmosfera}
           onCambia={setGalleria}
           onAvvia={() => void avviaRendering(galleria.scatti.filter((_, i) => galleria.scelti[i]), galleria.qualita)}
           onPdf={() => void pdfRendering()}
@@ -559,9 +656,13 @@ const QUALITA = [
   { valore: 2560, etichetta: 'Massima · 2560×1440', nota: 'più lenta' },
 ]
 
-function FinestraRendering({ galleria: g, titolo, onCambia, onAvvia, onPdf, onSalva, onChiudi }: {
+const ATMOSFERE: { valore: Atmosfera; etichetta: string }[] = [{ valore: 'giorno', etichetta: 'Giorno' }, { valore: 'tramonto', etichetta: 'Tramonto' }, { valore: 'sera', etichetta: 'Sera' }]
+
+function FinestraRendering({ galleria: g, titolo, atmosfera, onAtmosfera, onCambia, onAvvia, onPdf, onSalva, onChiudi }: {
   galleria: Galleria
   titolo: string
+  atmosfera: Atmosfera
+  onAtmosfera: (a: Atmosfera) => void
   onCambia: (g: Galleria) => void
   onAvvia: () => void
   onPdf: () => void
@@ -604,7 +705,7 @@ function FinestraRendering({ galleria: g, titolo, onCambia, onAvvia, onPdf, onSa
           <div className="mx-auto max-w-xl space-y-4">
             <p className="text-sm text-slate-300">
               Le inquadrature sono calcolate dalla tua sala: vista d’insieme, pianta, viste ad altezza d’occhio dall’ingresso e per ogni zona.
-              Il rendering aggiunge soffitto con luci calde, riflessi, ombre morbide e cielo.
+              Il rendering aggiunge soffitto con luci calde, riflessi, ombre morbide e cielo. Qui sotto scegli anche l’ora del giorno.
             </p>
             <ul className="divide-y divide-white/10 rounded-xl ring-1 ring-white/10">
               {g.scatti.map((sc, i) => (
@@ -617,6 +718,17 @@ function FinestraRendering({ galleria: g, titolo, onCambia, onAvvia, onPdf, onSa
                 </li>
               ))}
             </ul>
+            <fieldset>
+              <legend className="mb-2 text-sm font-medium">Luce</legend>
+              <div className="grid grid-cols-3 gap-2">
+                {ATMOSFERE.map((t) => (
+                  <label key={t.valore} className={`flex min-h-11 cursor-pointer items-center justify-center rounded-xl text-sm font-medium has-focus-visible:outline-2 has-focus-visible:outline-offset-2 has-focus-visible:outline-white ${atmosfera === t.valore ? 'bg-white text-slate-900' : 'bg-white/10'}`}>
+                    <input type="radio" name="luce" className="sr-only" checked={atmosfera === t.valore} onChange={() => onAtmosfera(t.valore)} />
+                    {t.etichetta}
+                  </label>
+                ))}
+              </div>
+            </fieldset>
             <fieldset className="space-y-2">
               <legend className="mb-1 text-sm font-medium">Qualità</legend>
               {QUALITA.map((q) => (
